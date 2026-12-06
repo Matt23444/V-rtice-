@@ -9,7 +9,11 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
+import android.text.Editable
+import android.text.InputType
+import android.text.TextWatcher
 import android.widget.Button
+import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
@@ -57,10 +61,33 @@ class MainActivity : Activity() {
         root.addView(toggle)
 
         root.addView(TextView(this).apply {
+            text = "\nTransmitir en vivo a YouTube"
+            textSize = 16f
+            typeface = Typeface.DEFAULT_BOLD
+        })
+        root.addView(TextView(this).apply {
+            text = "Pega aquí tu clave de transmisión (YouTube Studio → Crear → Transmitir en vivo → " +
+                "Clave de transmisión). Es como una contraseña: no la compartas."
+            textSize = 13f
+        })
+        root.addView(EditText(this).apply {
+            hint = "Clave de transmisión"
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+            setSingleLine(true)
+            setText(Cfg.ytKey(this@MainActivity))
+            addTextChangedListener(object : TextWatcher {
+                override fun afterTextChanged(s: Editable?) { Cfg.setYtKey(this@MainActivity, s?.toString() ?: "") }
+                override fun beforeTextChanged(s: CharSequence?, st: Int, c: Int, a: Int) {}
+                override fun onTextChanged(s: CharSequence?, st: Int, b: Int, c: Int) {}
+            })
+        })
+
+        root.addView(TextView(this).apply {
             text = "\nCómo se usa: enciende el overlay y abre lo que quieras grabar. " +
                 "Toca la burbuja ● para grabar o ajustar la calidad. " +
                 "Si la burbuja se oculta durante la grabación, detén desde la notificación. " +
-                "Los videos se guardan en Películas/ScreenRec."
+                "Los videos se guardan en Películas/ScreenRec. " +
+                "Para el directo, toca «En vivo en YouTube» en la burbuja (usa los ajustes de grabación)."
             textSize = 14f
         })
         setContentView(root)

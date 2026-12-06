@@ -58,3 +58,13 @@ Notas: la imagen va como MJPEG (compatible con cualquier navegador). Sin especta
 ### Grabar lo que se recibe
 
 En la página del visor hay un botón **Grabar aquí**. Graba lo que ves (con el audio, si lo activaste) y al detener descarga un archivo `.webm` en el dispositivo que recibe. Mantén esa pestaña abierta y visible mientras graba. Los archivos largos ocupan memoria: para grabaciones largas es mejor grabar directamente con Vórtice en el dispositivo que transmite.
+
+## Transmitir en vivo a YouTube (Android)
+
+1. En YouTube Studio: **Crear → Transmitir en vivo → Transmisión** y copia la **clave de transmisión**
+   (la primera vez, YouTube puede tardar hasta 24 h en activar los directos del canal).
+2. Abre Vórtice, pega la clave en el campo «Clave de transmisión».
+3. En la burbuja toca **◉ En vivo en YouTube**. Usa los ajustes de grabación (720p, 30 fps, 3 Mbps por defecto).
+4. Para terminar, toca **■ Terminar directo** o «Detener» en la notificación.
+
+Se conecta por RTMPS (443) y, si falla, por RTMP (1935). La clave es como una contraseña: no la compartas.

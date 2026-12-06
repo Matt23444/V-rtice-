@@ -36,10 +36,14 @@ class RecordService : Service() {
         const val ACTION_STOP = "com.example.screenrec.STOP"
         const val EXTRA_CODE = "code"
         const val EXTRA_DATA = "data"
+        const val EXTRA_LIVE = "live"
         private const val CHANNEL = "rec"
         private const val NOTIF_ID = 1
 
         @Volatile var recording = false
+
+        /** true si lo que está activo es una transmisión en vivo (no una grabación a archivo). */
+        @Volatile var live = false
 
         /** Lo usa el overlay para enterarse de los cambios de estado. */
         @Volatile var onState: ((Boolean) -> Unit)? = null
@@ -51,6 +55,9 @@ class RecordService : Service() {
     private var pfd: ParcelFileDescriptor? = null
     private var uri: Uri? = null
     private var stopping = false
+    private var publisher: RtmpPublisher? = null
+    private var micOk = false
+    private var liveNotif = false
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -72,11 +79,60 @@ class RecordService : Service() {
         val audioPerm = checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) ==
             PackageManager.PERMISSION_GRANTED
         val micWanted = Cfg.micOn(this) && audioPerm
+        liveNotif = intent.getBooleanExtra(EXTRA_LIVE, false)
         val micAllowed = startForegroundNow(micWanted)
+        micOk = micAllowed
         if (micWanted && !micAllowed) {
             Toast.makeText(this, "Android no permitió usar el micrófono; se graba sin él", Toast.LENGTH_LONG).show()
         }
 
+        if (!liveNotif) {
+            begin(intent, null)
+            return
+        }
+
+        val urls = Cfg.ytUrls(this)
+        if (urls.isEmpty()) {
+            Toast.makeText(this, "Falta la clave de YouTube: pégala en la app Vórtice", Toast.LENGTH_LONG).show()
+            stopRecording()
+            return
+        }
+        Toast.makeText(this, "Conectando con YouTube…", Toast.LENGTH_SHORT).show()
+        Thread({
+            var pub: RtmpPublisher? = null
+            var err = "sin conexión"
+            for (u in urls) {
+                val p = RtmpPublisher { why -> main.post { onLiveError(why) } }
+                try {
+                    p.connect(u, 8000)
+                    pub = p
+                    break
+                } catch (ex: Exception) {
+                    err = ex.message ?: ex.toString()
+                }
+            }
+            main.post {
+                if (stopping) {
+                    pub?.close()
+                } else if (pub == null) {
+                    Toast.makeText(this, "No se pudo conectar con YouTube: $err", Toast.LENGTH_LONG).show()
+                    stopRecording()
+                } else {
+                    publisher = pub
+                    begin(intent, pub)
+                }
+            }
+        }, "yt-connect").start()
+    }
+
+    private fun onLiveError(why: String) {
+        if (stopping || !recording) return
+        Toast.makeText(this, why, Toast.LENGTH_LONG).show()
+        stopRecording()
+    }
+
+    private fun begin(intent: Intent, rtmp: RtmpPublisher?) {
+        val micAllowed = micOk
         try {
             val code = intent.getIntExtra(EXTRA_CODE, 0)
             val data: Intent? = if (Build.VERSION.SDK_INT >= 33) {
@@ -105,26 +161,27 @@ class RecordService : Service() {
             val w = align16(dm.widthPixels * scale)
             val h = align16(dm.heightPixels * scale)
 
-            // Archivo de salida en Películas/ScreenRec
-            val name = "ScreenRec_" + SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date()) + ".mp4"
-            val values = ContentValues().apply {
-                put(MediaStore.Video.Media.DISPLAY_NAME, name)
-                put(MediaStore.Video.Media.MIME_TYPE, "video/mp4")
-                put(MediaStore.Video.Media.RELATIVE_PATH, Environment.DIRECTORY_MOVIES + "/ScreenRec")
-                put(MediaStore.Video.Media.IS_PENDING, 1)
+            // Archivo de salida en Películas/ScreenRec (no hace falta si se transmite en vivo)
+            if (rtmp == null) {
+                val name = "ScreenRec_" + SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date()) + ".mp4"
+                val values = ContentValues().apply {
+                    put(MediaStore.Video.Media.DISPLAY_NAME, name)
+                    put(MediaStore.Video.Media.MIME_TYPE, "video/mp4")
+                    put(MediaStore.Video.Media.RELATIVE_PATH, Environment.DIRECTORY_MOVIES + "/ScreenRec")
+                    put(MediaStore.Video.Media.IS_PENDING, 1)
+                }
+                val u = contentResolver.insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, values)
+                    ?: throw IllegalStateException("No se pudo crear el archivo")
+                uri = u
+                pfd = contentResolver.openFileDescriptor(u, "rw")
+                    ?: throw IllegalStateException("No se pudo abrir el archivo")
             }
-            val u = contentResolver.insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, values)
-                ?: throw IllegalStateException("No se pudo crear el archivo")
-            uri = u
-            val p = contentResolver.openFileDescriptor(u, "rw")
-                ?: throw IllegalStateException("No se pudo abrir el archivo")
-            pfd = p
 
             val audioGranted = checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) ==
                 PackageManager.PERMISSION_GRANTED
             val rec = Recorder(
                 projection = proj,
-                fd = p.fileDescriptor,
+                fd = pfd?.fileDescriptor,
                 width = w,
                 height = h,
                 dpi = dm.densityDpi,
@@ -133,9 +190,11 @@ class RecordService : Service() {
                 withAudio = Cfg.audioOn(this) && audioGranted,
                 withMic = micAllowed,
                 audioBitrate = Cfg.audioKbps(this) * 1000,
+                rtmp = rtmp,
             )
             rec.start()
             recorder = rec
+            live = rtmp != null
             setState(true)
         } catch (e: Exception) {
             Toast.makeText(this, "No se pudo iniciar: ${e.message}", Toast.LENGTH_LONG).show()
@@ -148,6 +207,12 @@ class RecordService : Service() {
         stopping = true
         try { recorder?.stop() } catch (ex: Exception) {}
         recorder = null
+        try { publisher?.close() } catch (ex: Exception) {}
+        if (publisher != null) {
+            Toast.makeText(this, "Transmisión terminada", Toast.LENGTH_SHORT).show()
+        }
+        publisher = null
+        live = false
         try { projection?.stop() } catch (ex: Exception) {}
         projection = null
         try { pfd?.close() } catch (ex: Exception) {}
@@ -188,7 +253,7 @@ class RecordService : Service() {
         ).build()
         val n = Notification.Builder(this, CHANNEL)
             .setSmallIcon(android.R.drawable.presence_video_online)
-            .setContentTitle("Grabando pantalla")
+            .setContentTitle(if (liveNotif) "En vivo en YouTube" else "Grabando pantalla")
             .setContentText("Toca «Detener» para terminar")
             .setOngoing(true)
             .addAction(action)

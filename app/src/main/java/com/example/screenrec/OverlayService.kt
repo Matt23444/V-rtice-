@@ -48,6 +48,7 @@ class OverlayService : Service() {
 
     private lateinit var recBtn: Button
     private lateinit var streamBtn: Button
+    private lateinit var liveBtn: Button
     private lateinit var urlText: TextView
     private lateinit var copyBtn: Button
     private lateinit var resBtn: Button
@@ -235,6 +236,25 @@ class OverlayService : Service() {
         }
         panel.addRow(streamBtn)
 
+        liveBtn = makeButton(0xFFC4302B.toInt()) {
+            if (RecordService.live) {
+                startService(Intent(this, RecordService::class.java).setAction(RecordService.ACTION_STOP))
+                hidePanel()
+            } else if (Cfg.ytKey(this).isEmpty()) {
+                hidePanel()
+                Toast.makeText(this, "Primero pega tu clave de YouTube en la app Vórtice", Toast.LENGTH_LONG).show()
+                startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            } else {
+                hidePanel()
+                startActivity(
+                    Intent(this, CaptureRequestActivity::class.java)
+                        .putExtra("mode", "live")
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                )
+            }
+        }
+        panel.addRow(liveBtn)
+
         urlText = TextView(this).apply {
             textSize = 12f
             setTextColor(0xFF8AB4F8.toInt())
@@ -276,16 +296,20 @@ class OverlayService : Service() {
     /** Actualiza textos y el aspecto según los ajustes y el estado. */
     private fun refresh() {
         if (!built) return
-        val rec = RecordService.recording
+        val live = RecordService.live
+        val rec = RecordService.recording && !live
         val strm = StreamService.streaming
-        val busy = rec || strm
+        val busy = rec || strm || live
 
         recBtn.text = if (rec) "■  Detener grabación" else "●  Grabar"
         streamBtn.text = if (strm) "■  Detener transmisión" else "▶  Transmitir pantalla"
-        recBtn.isEnabled = !strm
-        recBtn.alpha = if (strm) 0.4f else 1f
-        streamBtn.isEnabled = !rec
-        streamBtn.alpha = if (rec) 0.4f else 1f
+        liveBtn.text = if (live) "■  Terminar directo" else "◉  En vivo en YouTube"
+        recBtn.isEnabled = !strm && !live
+        recBtn.alpha = if (strm || live) 0.4f else 1f
+        streamBtn.isEnabled = !rec && !live
+        streamBtn.alpha = if (rec || live) 0.4f else 1f
+        liveBtn.isEnabled = !rec && !strm
+        liveBtn.alpha = if (rec || strm) 0.4f else 1f
 
         val u = StreamService.url
         urlText.visibility = if (strm && u != null) View.VISIBLE else View.GONE
@@ -317,7 +341,7 @@ class OverlayService : Service() {
             shape = GradientDrawable.OVAL
             setColor(
                 when {
-                    rec -> 0xE6D93025.toInt()
+                    rec || live -> 0xE6D93025.toInt()
                     strm -> 0xE61A73E8.toInt()
                     else -> 0xE6202124.toInt()
                 }

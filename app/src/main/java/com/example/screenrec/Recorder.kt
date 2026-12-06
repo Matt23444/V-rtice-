@@ -25,7 +25,7 @@ import java.util.concurrent.locks.LockSupport
  */
 class Recorder(
     private val projection: MediaProjection,
-    private val fd: FileDescriptor,
+    private val fd: FileDescriptor?,
     private val width: Int,
     private val height: Int,
     private val dpi: Int,
@@ -34,6 +34,7 @@ class Recorder(
     private val withAudio: Boolean,
     private val audioBitrate: Int,
     private val withMic: Boolean = false,
+    private val rtmp: RtmpPublisher? = null,
 ) {
     private class Sample(val isVideo: Boolean, val data: ByteArray, val pts: Long, val flags: Int)
 
@@ -69,8 +70,12 @@ class Recorder(
 
     fun start() {
         originUs = System.nanoTime() / 1000
-        muxer = MediaMuxer(fd, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
+        if (rtmp == null) muxer = MediaMuxer(fd!!, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
         audioOn = (withAudio || withMic) && setupAudio()
+        if (rtmp != null) {
+            rtmp.sendMetadata(width, height, fps, videoBitrate / 1000, audioOn, audioBitrate / 1000)
+            if (audioOn) rtmp.sendAudioConfig()
+        }
         setupVideo()
         running = true
         vThread = Thread({ videoLoop() }, "rec-video").also { it.start() }
@@ -85,6 +90,10 @@ class Recorder(
             setInteger(MediaFormat.KEY_BIT_RATE, videoBitrate)
             setInteger(MediaFormat.KEY_FRAME_RATE, fps)
             setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 2)
+            // En directo conviene un bitrate constante (YouTube lo prefiere).
+            if (rtmp != null) {
+                setInteger(MediaFormat.KEY_BITRATE_MODE, MediaCodecInfo.EncoderCapabilities.BITRATE_MODE_CBR)
+            }
             // Si la pantalla está quieta, repite el último fotograma para no dejar huecos.
             setLong(MediaFormat.KEY_REPEAT_PREVIOUS_FRAME_AFTER, 200_000L)
         }
@@ -107,13 +116,16 @@ class Recorder(
             while (true) {
                 val i = codec.dequeueOutputBuffer(info, 10_000)
                 if (i == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
-                    synchronized(lock) {
+                    if (rtmp == null) synchronized(lock) {
                         vTrack = muxer!!.addTrack(codec.outputFormat)
                         tryStart()
                     }
                 } else if (i >= 0) {
                     val buf = codec.getOutputBuffer(i)
-                    if (info.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG != 0) info.size = 0
+                    if (info.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG != 0) {
+                        if (rtmp != null && buf != null) sendVideoConfig(buf, info)
+                        info.size = 0
+                    }
                     if (info.size > 0 && buf != null) emit(true, buf, info)
                     codec.releaseOutputBuffer(i, false)
                     if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) break
@@ -363,7 +375,7 @@ class Recorder(
         while (true) {
             val i = codec.dequeueOutputBuffer(info, timeoutUs)
             if (i == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
-                synchronized(lock) {
+                if (rtmp == null) synchronized(lock) {
                     aTrack = muxer!!.addTrack(codec.outputFormat)
                     tryStart()
                 }
@@ -377,6 +389,23 @@ class Recorder(
                 return false
             }
         }
+    }
+
+    /** Saca SPS y PPS del bloque de configuración del codificador y los manda al servidor. */
+    private fun sendVideoConfig(buf: ByteBuffer, info: MediaCodec.BufferInfo) {
+        val bytes = ByteArray(info.size)
+        buf.position(info.offset)
+        buf.limit(info.offset + info.size)
+        buf.get(bytes)
+        var sps: ByteArray? = null
+        var pps: ByteArray? = null
+        for (n in RtmpPublisher.splitAnnexB(bytes)) {
+            val type = bytes[n[0]].toInt() and 0x1F
+            val nal = bytes.copyOfRange(n[0], n[0] + n[1])
+            if (type == 7 && sps == null) sps = nal
+            if (type == 8 && pps == null) pps = nal
+        }
+        if (sps != null && pps != null) rtmp?.sendVideoConfig(sps, pps)
     }
 
     // ---------------------------------------------------------------- muxer
@@ -402,6 +431,14 @@ class Recorder(
             buf.position(info.offset)
             buf.limit(info.offset + info.size)
 
+            if (rtmp != null) {
+                val copy = ByteArray(info.size)
+                buf.get(copy)
+                if (isVideo) rtmp.sendVideoFrame(copy, info.flags and MediaCodec.BUFFER_FLAG_KEY_FRAME != 0, pts)
+                else rtmp.sendAudioFrame(copy, pts)
+                return
+            }
+
             if (!muxerStarted) {
                 val copy = ByteArray(info.size)
                 buf.get(copy)
@@ -419,7 +456,7 @@ class Recorder(
 
     /** Debe llamarse con [lock] tomado. Arranca el muxer cuando están listas las pistas. */
     private fun tryStart() {
-        if (muxerStarted) return
+        if (muxerStarted || muxer == null) return
         if (vTrack >= 0 && (!audioOn || aTrack >= 0)) {
             muxer!!.start()
             muxerStarted = true

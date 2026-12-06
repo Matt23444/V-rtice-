@@ -68,6 +68,24 @@ object Cfg {
         return v
     }
 
+    // --- Transmisión en vivo a YouTube
+    /** Clave de transmisión (o dirección rtmp:// completa) que pega el usuario. */
+    fun ytKey(c: Context): String = prefs(c).getString("ytkey", "")!!.trim()
+    fun setYtKey(c: Context, v: String) {
+        prefs(c).edit().putString("ytkey", v.trim()).apply()
+    }
+
+    /** Direcciones a probar, en orden. */
+    fun ytUrls(c: Context): List<String> {
+        val k = ytKey(c)
+        if (k.isEmpty()) return emptyList()
+        if (k.startsWith("rtmp://") || k.startsWith("rtmps://")) return listOf(k)
+        return listOf(
+            "rtmps://a.rtmps.youtube.com:443/live2/$k",
+            "rtmp://a.rtmp.youtube.com/live2/$k"
+        )
+    }
+
     fun resolution(c: Context) = RES[idx(c, "res", DEF_RES)]
     fun fps(c: Context) = FPS[idx(c, "fps", DEF_FPS)]
     fun videoKbps(c: Context) = VIDEO_KBPS[idx(c, "video", DEF_VIDEO)]
