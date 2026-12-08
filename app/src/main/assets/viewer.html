@@ -6,7 +6,9 @@
 <title>Vórtice</title>
 <style>
   html, body { margin: 0; height: 100%; background: #000; color: #fff; font-family: system-ui, sans-serif; overflow: hidden; }
-  #v { position: fixed; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #000; }
+  #v, #vc { position: fixed; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #000; }
+  body.fill #v, body.fill #vc { object-fit: cover; }
+  [hidden] { display: none !important; }
   #bar { position: fixed; left: 0; right: 0; top: 0; padding: 10px 12px; display: flex; gap: 10px; flex-wrap: wrap;
          align-items: center; background: rgba(0,0,0,.68); transition: opacity .3s; font-size: 14px; }
   #bar.hide { opacity: 0; pointer-events: none; }
@@ -17,10 +19,12 @@
 </style>
 </head>
 <body>
-<img id="v" alt="">
+<canvas id="vc" hidden></canvas>
+<img id="v" alt="" hidden>
 <div id="bar">
   <b>Vórtice</b>
   <button id="fs">Pantalla completa</button>
+  <button id="fl">Llenar pantalla</button>
   <button id="au" hidden>🔊 Activar audio</button>
   <button id="rc" hidden>⏺ Grabar aquí</button>
   <label id="dl" hidden>Sincronía de audio
@@ -38,22 +42,105 @@
   var au = document.getElementById('au'), a = document.getElementById('a'), dl = document.getElementById('dl');
   var delay = document.getElementById('delay'), dv = document.getElementById('dv'), fs = document.getElementById('fs');
   var delayMs = 0, audioOn = false, ok = true, hideTimer = null;
+  var vc = document.getElementById('vc'), vctx = vc.getContext('2d'), fl = document.getElementById('fl');
+  // Modo lienzo: se leen los fotogramas JPEG directamente y solo se dibuja el más reciente (menos retraso).
+  var canvasMode = !!(window.fetch && window.ReadableStream && window.createImageBitmap && window.AbortController);
+  var ctl = null, frames = 0, fps = 0, vw = 0, vh = 0, pending = null, decoding = false, msg = '', msgUntil = 0, lastOkAt = 0;
 
   try { delayMs = parseInt(localStorage.getItem('vortice_delay') || '0', 10) || 0; } catch (e) {}
   delay.value = delayMs; dv.textContent = delayMs + ' ms';
 
-  function startVideo() { v.src = '/video?k=' + k + '&delay=' + delayMs + '&t=' + Date.now(); }
+  function startVideo() {
+    var url = '/video?k=' + k + '&delay=' + delayMs + '&t=' + Date.now();
+    if (!canvasMode) { v.hidden = false; vc.hidden = true; v.src = url; return; }
+    v.hidden = true; vc.hidden = false;
+    if (ctl) { try { ctl.abort(); } catch (e) {} }
+    var my = ctl = new AbortController();
+    fetch(url, { signal: my.signal, cache: 'no-store' })
+      .then(function (r) { if (!r.ok || !r.body) throw new Error('x'); return pump(r.body.getReader(), my); })
+      .catch(function () {})
+      .then(function () {
+        // Si el flujo se corta y sigue siendo el actual, se vuelve a pedir.
+        if (my === ctl) setTimeout(function () { if (my === ctl) startVideo(); }, 1500);
+      });
+  }
+
+  function find2(b) {   // posición de \r\n\r\n
+    for (var i = 0; i + 3 < b.length; i++) {
+      if (b[i] === 13 && b[i + 1] === 10 && b[i + 2] === 13 && b[i + 3] === 10) return i;
+      if (i > 400) break;
+    }
+    return -1;
+  }
+  function pump(reader, my) {
+    var buf = new Uint8Array(0);
+    function parse() {
+      for (;;) {
+        var he = find2(buf);
+        if (he < 0) { if (buf.length > 2000) buf = new Uint8Array(0); return; }
+        var head = '';
+        for (var i = 0; i < he; i++) head += String.fromCharCode(buf[i]);
+        var m = /content-length:\s*(\d+)/i.exec(head);
+        if (!m) { buf = buf.subarray(he + 4); continue; }
+        var len = parseInt(m[1], 10), start = he + 4;
+        if (buf.length < start + len) return;
+        var jpg = buf.slice(start, start + len);
+        buf = buf.subarray(start + len);
+        onJpeg(jpg);
+      }
+    }
+    return reader.read().then(function step(res) {
+      if (my !== ctl) { try { reader.cancel(); } catch (e) {} return; }
+      if (res.done) return;
+      var n = new Uint8Array(buf.length + res.value.length);
+      n.set(buf, 0); n.set(res.value, buf.length); buf = n;
+      parse();
+      return reader.read().then(step);
+    });
+  }
+  function onJpeg(jpg) { pending = jpg; if (!decoding) decodeNext(); }
+  function decodeNext() {
+    decoding = true;
+    var j = pending; pending = null;
+    createImageBitmap(new Blob([j], { type: 'image/jpeg' })).then(function (bmp) {
+      if (vw !== bmp.width || vh !== bmp.height) { vw = vc.width = bmp.width; vh = vc.height = bmp.height; }
+      vctx.drawImage(bmp, 0, 0);
+      if (bmp.close) bmp.close();
+      frames++;
+    }).catch(function () {}).then(function () {
+      decoding = false;
+      if (pending) decodeNext();
+    });
+  }
+
+  // Estado en pantalla: fps y resolución reales de lo que llega
+  function showStatus() {
+    fps = frames; frames = 0;
+    if (Date.now() < msgUntil) { st.textContent = msg; return; }
+    if (!ok) { st.textContent = 'Sin conexión…'; return; }
+    var w = canvasMode ? vw : v.naturalWidth, h = canvasMode ? vh : v.naturalHeight;
+    st.textContent = 'En vivo' + (canvasMode && fps ? ' · ' + fps + ' fps' : '') + (w ? ' · ' + w + '×' + h : '');
+  }
+  function say(t) { msg = t; msgUntil = Date.now() + 4000; st.textContent = t; }
+
+  // El audio se queda poco a poco atrás si el navegador acumula datos: se acerca al directo sin cortes.
+  setInterval(function () {
+    if (!audioOn || a.paused || !a.buffered || !a.buffered.length) return;
+    var lag = a.buffered.end(a.buffered.length - 1) - a.currentTime;
+    if (lag > 2.0) { a.currentTime = a.buffered.end(a.buffered.length - 1) - 0.4; a.playbackRate = 1; }
+    else if (lag > 0.8) { a.playbackRate = 1.08; }
+    else if (lag < 0.35) { a.playbackRate = 1; }
+  }, 1000);
   function startAudio() { a.src = '/audio?k=' + k + '&t=' + Date.now(); var p = a.play(); if (p && p.catch) p.catch(function () {}); }
 
   function ping() {
     fetch('/info?k=' + k, { cache: 'no-store' })
       .then(function (r) { if (!r.ok) throw new Error('x'); return r.json(); })
       .then(function (j) {
-        st.textContent = 'En vivo';
         if (j.audio) au.hidden = false;
         if (!ok) { ok = true; startVideo(); if (audioOn) startAudio(); }
       })
-      .catch(function () { ok = false; st.textContent = 'Sin conexión…'; });
+      .catch(function () { ok = false; });
   }
 
   au.onclick = function () {
@@ -67,6 +154,13 @@
     try { localStorage.setItem('vortice_delay', String(delayMs)); } catch (e) {}
     startVideo();
   };
+  try { if (localStorage.getItem('vortice_fill') === '1') { document.body.classList.add('fill'); fl.textContent = 'Ajustar'; } } catch (e) {}
+  fl.onclick = function () {
+    var on = document.body.classList.toggle('fill');
+    fl.textContent = on ? 'Ajustar' : 'Llenar pantalla';
+    try { localStorage.setItem('vortice_fill', on ? '1' : '0'); } catch (e) {}
+  };
+  document.addEventListener('dblclick', function (e) { if (e.target === vc || e.target === v) fs.onclick(); });
   fs.onclick = function () {
     var d = document, el = d.documentElement;
     if (d.fullscreenElement) { d.exitFullscreen(); }
@@ -85,11 +179,11 @@
     return '';
   }
   function drawFrame() {
-    if (!v.naturalWidth) return;
-    if (canvas.width !== v.naturalWidth || canvas.height !== v.naturalHeight) {
-      canvas.width = v.naturalWidth; canvas.height = v.naturalHeight;
-    }
-    ctx.drawImage(v, 0, 0);
+    var src = canvasMode ? vc : v;
+    var w = canvasMode ? vw : v.naturalWidth, h = canvasMode ? vh : v.naturalHeight;
+    if (!w) return;
+    if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+    ctx.drawImage(src, 0, 0);
   }
   function tick() {
     var s = Math.floor((Date.now() - t0) / 1000);
@@ -97,7 +191,7 @@
   }
   function begin(audioStream) {
     canvas = document.createElement('canvas');
-    canvas.width = v.naturalWidth || 640; canvas.height = v.naturalHeight || 360;
+    canvas.width = (canvasMode ? vw : v.naturalWidth) || 640; canvas.height = (canvasMode ? vh : v.naturalHeight) || 360;
     ctx = canvas.getContext('2d');
     drawFrame();
     var stream = canvas.captureStream(15);
@@ -106,7 +200,7 @@
     var opts = { videoBitsPerSecond: 2500000, audioBitsPerSecond: 96000 };
     if (type) opts.mimeType = type;
     try { rec = new MediaRecorder(stream, opts); }
-    catch (e) { st.textContent = 'Este navegador no puede grabar'; starting = false; rc.textContent = '⏺ Grabar aquí'; return; }
+    catch (e) { say('Este navegador no puede grabar'); starting = false; rc.textContent = '⏺ Grabar aquí'; return; }
     chunks = [];
     rec.ondataavailable = function (e) { if (e.data && e.data.size) chunks.push(e.data); };
     rec.onstop = saveRec;
@@ -148,7 +242,7 @@
     document.body.appendChild(l); l.click();
     setTimeout(function () { URL.revokeObjectURL(l.href); l.remove(); }, 4000);
     rec = null; chunks = [];
-    st.textContent = 'Guardado: ' + name;
+    say('Guardado: ' + name);
   }
   rc.onclick = function () { if (rec) stopRec(); else startRec(); };
 
@@ -163,6 +257,7 @@
   startVideo();
   ping();
   setInterval(ping, 3000);
+  setInterval(showStatus, 1000);
 })();
 </script>
 </body>
