@@ -86,6 +86,18 @@ object Cfg {
         )
     }
 
+    // --- Aspecto del overlay
+    val OPACITY = intArrayOf(100, 75, 50, 30)
+    fun opacity(c: Context) = OPACITY[idx(c, "opacity", 0).coerceIn(0, OPACITY.size - 1)]
+
+    /** true = la burbuja se esconde en el borde más cercano cuando lleva unos segundos sin usarse. */
+    fun dockOn(c: Context): Boolean = prefs(c).getBoolean("dock", true)
+    fun toggleDock(c: Context): Boolean {
+        val v = !dockOn(c)
+        prefs(c).edit().putBoolean("dock", v).apply()
+        return v
+    }
+
     fun resolution(c: Context) = RES[idx(c, "res", DEF_RES)]
     fun fps(c: Context) = FPS[idx(c, "fps", DEF_FPS)]
     fun videoKbps(c: Context) = VIDEO_KBPS[idx(c, "video", DEF_VIDEO)]

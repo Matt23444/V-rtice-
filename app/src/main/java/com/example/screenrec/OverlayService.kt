@@ -1,5 +1,6 @@
 package com.example.screenrec
 
+import android.animation.ValueAnimator
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -15,7 +16,9 @@ import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.Icon
 import android.os.Build
+import android.os.Handler
 import android.os.IBinder
+import android.os.Looper
 import android.provider.Settings
 import android.view.Gravity
 import android.view.MotionEvent
@@ -63,6 +66,14 @@ class OverlayService : Service() {
     private lateinit var saudBtn: Button
     private lateinit var hideBtn: Button
 
+    private lateinit var opBtn: Button
+    private lateinit var dockBtn: Button
+
+    private val main = Handler(Looper.getMainLooper())
+    private val dockRunnable = Runnable { dock() }
+    private var docked = false
+    private var anim: ValueAnimator? = null
+
     private var built = false
     private var bubbleShown = false
     private var panelShown = false
@@ -96,6 +107,8 @@ class OverlayService : Service() {
     override fun onDestroy() {
         super.onDestroy()
         running = false
+        main.removeCallbacksAndMessages(null)
+        anim?.cancel()
         if (built) {
             RecordService.onState = null
             StreamService.onState = null
@@ -116,7 +129,8 @@ class OverlayService : Service() {
     private fun overlayParams(w: Int, h: Int) = WindowManager.LayoutParams(
         w, h,
         WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-        WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+        WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+            WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
         PixelFormat.TRANSLUCENT
     ).apply { gravity = Gravity.TOP or Gravity.START }
 
@@ -136,9 +150,13 @@ class OverlayService : Service() {
         var touchX = 0f
         var touchY = 0f
         var moved = false
+        var wasDocked = false
         bubble.setOnTouchListener { v, e ->
             when (e.action) {
                 MotionEvent.ACTION_DOWN -> {
+                    main.removeCallbacks(dockRunnable)
+                    anim?.cancel()
+                    wasDocked = docked
                     startX = bubbleLp.x; startY = bubbleLp.y
                     touchX = e.rawX; touchY = e.rawY
                     moved = false
@@ -149,6 +167,7 @@ class OverlayService : Service() {
                     val dy = (e.rawY - touchY).toInt()
                     if (abs(dx) > dp(6) || abs(dy) > dp(6)) moved = true
                     if (moved) {
+                        if (docked) { docked = false; applyAlpha() }
                         bubbleLp.x = startX + dx
                         bubbleLp.y = startY + dy
                         try { wm.updateViewLayout(v, bubbleLp) } catch (ex: Exception) {}
@@ -156,7 +175,11 @@ class OverlayService : Service() {
                     true
                 }
                 MotionEvent.ACTION_UP -> {
-                    if (!moved) togglePanel()
+                    if (!moved) {
+                        if (wasDocked) undock() else togglePanel()
+                    } else {
+                        scheduleDock()
+                    }
                     true
                 }
                 else -> false
@@ -288,6 +311,14 @@ class OverlayService : Service() {
         listOf(sresBtn, sfpsBtn, sqBtn, saudBtn).forEach { panel.addRow(it) }
 
         panel.addRow(header("GENERAL"))
+        opBtn = makeButton(grey) { Cfg.cycle(this, "opacity", Cfg.OPACITY.size, 0); refresh() }
+        dockBtn = makeButton(grey) {
+            Cfg.toggleDock(this)
+            if (!Cfg.dockOn(this) && docked) undock() else scheduleDock()
+            refresh()
+        }
+        panel.addRow(opBtn)
+        panel.addRow(dockBtn)
         hideBtn = makeButton(grey) { Cfg.toggleHideBubble(this); refresh() }
         panel.addRow(hideBtn)
         panel.addRow(makeButton(0xFF5F6368.toInt()) { stopSelf() }.apply { text = "Cerrar overlay" })
@@ -328,6 +359,9 @@ class OverlayService : Service() {
         sfpsBtn.text = "Fluidez: ${Cfg.streamFps(this)} fps"
         sqBtn.text = "Calidad de imagen: ${Cfg.streamQualityName(this)}"
         saudBtn.text = "Audio de la transmisión: " + if (Cfg.streamAudioOn(this)) "Sí" else "No"
+        opBtn.text = "Opacidad del overlay: ${Cfg.opacity(this)}%"
+        dockBtn.text = "Esconder al borde si no se usa: " + if (Cfg.dockOn(this)) "Sí" else "No"
+        applyAlpha()
         hideBtn.text = "Burbuja al grabar o transmitir: " + if (Cfg.hideBubble(this)) "oculta" else "visible"
 
         // Mientras algo está activo no se pueden cambiar los ajustes
@@ -363,12 +397,71 @@ class OverlayService : Service() {
     private fun showBubble() {
         if (bubbleShown) return
         try { wm.addView(bubble, bubbleLp); bubbleShown = true } catch (ex: Exception) {}
+        applyAlpha()
+        scheduleDock()
     }
 
     private fun hideBubble() {
         if (!bubbleShown) return
+        main.removeCallbacks(dockRunnable)
+        anim?.cancel()
+        if (docked) {
+            // Al reaparecer, la burbuja vuelve a quedar entera y a la vista.
+            val sw = resources.displayMetrics.widthPixels
+            bubbleLp.x = if (bubbleLp.x + dp(24) < sw / 2) dp(8) else sw - dp(48) - dp(8)
+            docked = false
+        }
         try { wm.removeView(bubble) } catch (ex: Exception) {}
         bubbleShown = false
+    }
+
+    // ------------------------------------------------------------ opacidad y borde
+
+    /** Aplica la opacidad elegida. El panel nunca baja de 60 % para que se pueda leer. */
+    private fun applyAlpha() {
+        if (!built) return
+        val a = Cfg.opacity(this) / 100f
+        bubble.alpha = if (docked) maxOf(a * 0.7f, 0.3f) else a
+        scroll.alpha = maxOf(a, 0.6f)
+    }
+
+    private fun scheduleDock() {
+        main.removeCallbacks(dockRunnable)
+        if (built && bubbleShown && !panelShown && !docked && Cfg.dockOn(this)) {
+            main.postDelayed(dockRunnable, 3000)
+        }
+    }
+
+    private fun slideTo(x: Int) {
+        anim?.cancel()
+        val a = ValueAnimator.ofInt(bubbleLp.x, x).setDuration(200)
+        a.addUpdateListener {
+            bubbleLp.x = it.animatedValue as Int
+            if (bubbleShown) try { wm.updateViewLayout(bubble, bubbleLp) } catch (ex: Exception) {}
+        }
+        anim = a
+        a.start()
+    }
+
+    /** Esconde la burbuja en el borde más cercano, dejando asomar solo una tira. */
+    private fun dock() {
+        if (!built || !bubbleShown || panelShown || docked || !Cfg.dockOn(this)) return
+        val sw = resources.displayMetrics.widthPixels
+        val left = bubbleLp.x + dp(24) < sw / 2
+        val visible = dp(26)
+        docked = true
+        slideTo(if (left) -(dp(48) - visible) else sw - visible)
+        applyAlpha()
+    }
+
+    /** Un toque sobre la tira escondida la devuelve a la pantalla. */
+    private fun undock() {
+        val sw = resources.displayMetrics.widthPixels
+        val left = bubbleLp.x + dp(24) < sw / 2
+        docked = false
+        slideTo(if (left) dp(8) else sw - dp(48) - dp(8))
+        applyAlpha()
+        scheduleDock()
     }
 
     private fun togglePanel() {
@@ -377,6 +470,7 @@ class OverlayService : Service() {
 
     private fun showPanel() {
         if (panelShown) return
+        main.removeCallbacks(dockRunnable)
         val dm = resources.displayMetrics
         refresh()
         panelLp.height = (dm.heightPixels * 0.8f).toInt()
@@ -389,6 +483,7 @@ class OverlayService : Service() {
         if (!panelShown) return
         try { wm.removeView(scroll) } catch (ex: Exception) {}
         panelShown = false
+        scheduleDock()
     }
 
     // ------------------------------------------------------------ notificación
