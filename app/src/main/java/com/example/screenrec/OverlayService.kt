@@ -359,7 +359,7 @@ class OverlayService : Service() {
         sfpsBtn.text = "Fluidez: ${Cfg.streamFps(this)} fps"
         sqBtn.text = "Calidad de imagen: ${Cfg.streamQualityName(this)}"
         saudBtn.text = "Audio de la transmisión: " + if (Cfg.streamAudioOn(this)) "Sí" else "No"
-        opBtn.text = "Opacidad del overlay: ${Cfg.opacity(this)}%"
+        opBtn.text = "Opacidad de la burbuja: ${Cfg.opacity(this)}%"
         dockBtn.text = "Esconder al borde si no se usa: " + if (Cfg.dockOn(this)) "Sí" else "No"
         applyAlpha()
         hideBtn.text = "Burbuja al grabar o transmitir: " + if (Cfg.hideBubble(this)) "oculta" else "visible"
@@ -417,12 +417,12 @@ class OverlayService : Service() {
 
     // ------------------------------------------------------------ opacidad y borde
 
-    /** Aplica la opacidad elegida. El panel nunca baja de 60 % para que se pueda leer. */
+    /** Aplica la opacidad elegida a la burbuja. */
     private fun applyAlpha() {
         if (!built) return
         val a = Cfg.opacity(this) / 100f
         bubble.alpha = if (docked) maxOf(a * 0.7f, 0.3f) else a
-        scroll.alpha = maxOf(a, 0.6f)
+        scroll.alpha = 1f   // el menú siempre se ve entero; la opacidad es solo de la burbuja
     }
 
     private fun scheduleDock() {
