@@ -53,6 +53,8 @@ class OverlayService : Service() {
     private lateinit var streamBtn: Button
     private lateinit var liveBtn: Button
     private lateinit var urlText: TextView
+    private lateinit var eyeBtn: Button
+    private var showUrl = false
     private lateinit var copyBtn: Button
     private lateinit var resBtn: Button
     private lateinit var fpsBtn: Button
@@ -293,6 +295,8 @@ class OverlayService : Service() {
             }
         }.apply { text = "Copiar enlace"; visibility = View.GONE }
         panel.addRow(copyBtn)
+        eyeBtn = makeButton(grey) { showUrl = !showUrl; refresh() }.apply { visibility = View.GONE }
+        panel.addRow(eyeBtn)
 
         panel.addRow(header("GRABACIÓN"))
         resBtn = makeButton(grey) { Cfg.cycle(this, "res", Cfg.RES.size, Cfg.DEF_RES); refresh() }
@@ -345,7 +349,13 @@ class OverlayService : Service() {
         val u = StreamService.url
         urlText.visibility = if (strm && u != null) View.VISIBLE else View.GONE
         copyBtn.visibility = if (strm && u != null) View.VISIBLE else View.GONE
-        urlText.text = "En el otro dispositivo (misma red Wi-Fi) abre en el navegador:\n$u"
+        if (!strm) showUrl = false
+        eyeBtn.visibility = if (strm && u != null) View.VISIBLE else View.GONE
+        eyeBtn.text = if (showUrl) "Ocultar enlace" else "Mostrar enlace"
+        // La dirección no se muestra a menos que se pida, para que no salga en capturas ni grabaciones.
+        urlText.text = if (showUrl) "En el otro dispositivo (misma red Wi-Fi) abre en el navegador:\n$u"
+            else "Enlace listo. Toca «Copiar enlace» y pégalo en el navegador del otro dispositivo (misma red Wi-Fi)."
+
 
         resBtn.text = "Resolución: ${Cfg.resolution(this)}p"
         fpsBtn.text = "Fotogramas: ${Cfg.fps(this)} fps"

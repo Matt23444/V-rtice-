@@ -25,6 +25,7 @@ namespace Vortice
         private ComboBox _sres, _sfps, _sq;
         private CheckBox _saud;
         private Button _strBtn, _copy;
+        private CheckBox _showUrl;
         private TextBox _url;
         private Label _strState;
 
@@ -135,8 +136,12 @@ namespace Vortice
             _strState = new Label { Dock = DockStyle.Fill, AutoSize = true, Padding = new Padding(0, 8, 0, 4) };
             AddWide(table, _strState);
 
-            _url = new TextBox { ReadOnly = true, Dock = DockStyle.Fill, Visible = false };
+            _url = new TextBox { ReadOnly = true, Dock = DockStyle.Fill, Visible = false, UseSystemPasswordChar = true };
             AddWide(table, _url);
+
+            _showUrl = new CheckBox { Text = "Mostrar el enlace (con tu dirección IP)", AutoSize = true, Visible = false };
+            _showUrl.CheckedChanged += (s, e) => { _url.UseSystemPasswordChar = !_showUrl.Checked; };
+            AddWide(table, _showUrl);
 
             _copy = new Button { Text = "Copiar enlace", Dock = DockStyle.Fill, Height = 34, Visible = false };
             _copy.Click += (s, e) =>
@@ -228,7 +233,9 @@ namespace Vortice
             _strBtn.ForeColor = str ? Color.White : SystemColors.ControlText;
             foreach (var c in new Control[] { _sres, _sfps, _sq, _saud }) c.Enabled = !str;
             _url.Visible = str;
+            _showUrl.Visible = str;
             _copy.Visible = str;
+            if (!str) { _showUrl.Checked = false; }
             if (str)
             {
                 _url.Text = _stream.Url;

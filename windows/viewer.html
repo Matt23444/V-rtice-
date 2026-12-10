@@ -9,6 +9,9 @@
   #v, #vc { position: fixed; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #000; }
   body.fill #v, body.fill #vc { object-fit: cover; }
   [hidden] { display: none !important; }
+  #gone { position: fixed; inset: 0; background: #000; display: flex; align-items: center; justify-content: center;
+          text-align: center; padding: 24px; font-size: 22px; color: #e8eaed; z-index: 5; }
+  #bar { z-index: 10; }
   #bar { position: fixed; left: 0; right: 0; top: 0; padding: 10px 12px; display: flex; gap: 10px; flex-wrap: wrap;
          align-items: center; background: rgba(0,0,0,.68); transition: opacity .3s; font-size: 14px; }
   #bar.hide { opacity: 0; pointer-events: none; }
@@ -21,6 +24,7 @@
 <body>
 <canvas id="vc" hidden></canvas>
 <img id="v" alt="" hidden>
+<div id="gone" hidden>El usuario ha dejado de transmitir</div>
 <div id="bar">
   <b>Vórtice</b>
   <button id="fs">Pantalla completa</button>
@@ -45,6 +49,7 @@
   var vc = document.getElementById('vc'), vctx = vc.getContext('2d'), fl = document.getElementById('fl');
   // Modo lienzo: se leen los fotogramas JPEG directamente y solo se dibuja el más reciente (menos retraso).
   var canvasMode = !!(window.fetch && window.ReadableStream && window.createImageBitmap && window.AbortController);
+  var gone = false, fails = 0, goneEl = document.getElementById('gone');
   var ctl = null, frames = 0, fps = 0, vw = 0, vh = 0, pending = null, decoding = false, msg = '', msgUntil = 0, lastOkAt = 0;
 
   try { delayMs = parseInt(localStorage.getItem('vortice_delay') || '0', 10) || 0; } catch (e) {}
@@ -117,6 +122,7 @@
   function showStatus() {
     fps = frames; frames = 0;
     if (Date.now() < msgUntil) { st.textContent = msg; return; }
+    if (gone) { st.textContent = 'Transmisión finalizada'; return; }
     if (!ok) { st.textContent = 'Sin conexión…'; return; }
     var w = canvasMode ? vw : v.naturalWidth, h = canvasMode ? vh : v.naturalHeight;
     st.textContent = 'En vivo' + (canvasMode && fps ? ' · ' + fps + ' fps' : '') + (w ? ' · ' + w + '×' + h : '');
@@ -134,13 +140,28 @@
   function startAudio() { a.src = '/audio?k=' + k + '&t=' + Date.now(); var p = a.play(); if (p && p.catch) p.catch(function () {}); }
 
   function ping() {
-    fetch('/info?k=' + k, { cache: 'no-store' })
+    var tc = new AbortController();
+    var to = setTimeout(function () { try { tc.abort(); } catch (e) {} }, 3000);
+    fetch('/info?k=' + k, { cache: 'no-store', signal: tc.signal })
       .then(function (r) { if (!r.ok) throw new Error('x'); return r.json(); })
       .then(function (j) {
+        clearTimeout(to);
+        fails = 0;
+        if (gone) { gone = false; goneEl.hidden = true; }
         if (j.audio) au.hidden = false;
         if (!ok) { ok = true; startVideo(); if (audioOn) startAudio(); }
       })
-      .catch(function () { ok = false; });
+      .catch(function () {
+        clearTimeout(to);
+        ok = false;
+        // Con dos avisos seguidos sin respuesta se da por terminada la transmisión: pantalla negra con aviso.
+        if (++fails >= 2 && !gone) {
+          gone = true; goneEl.hidden = false;
+          if (rec) stopRec();                       // si se estaba grabando, se guarda lo que había
+          try { a.pause(); } catch (e) {}
+          audioOn = false; au.textContent = '🔊 Activar audio';
+        }
+      });
   }
 
   au.onclick = function () {

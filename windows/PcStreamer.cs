@@ -76,7 +76,7 @@ namespace Vortice
                 _capThread.Start();
 
                 Raise();
-                Say("Transmitiendo. Abre en el otro dispositivo: " + Url);
+                Say("Transmitiendo. Usa «Copiar enlace» para abrirlo en el otro dispositivo.");
             }
             catch (Exception ex)
             {

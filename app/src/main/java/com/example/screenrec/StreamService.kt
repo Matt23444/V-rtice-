@@ -137,7 +137,7 @@ class StreamService : Service() {
 
             setState(true)
             foreground(u)
-            Toast.makeText(this, "Abre $u en el navegador del otro dispositivo", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, "Transmitiendo. Toca «Copiar enlace» en la burbuja y ábrelo en el otro dispositivo", Toast.LENGTH_LONG).show()
         } catch (e: Exception) {
             Toast.makeText(this, "No se pudo transmitir: ${e.message}", Toast.LENGTH_LONG).show()
             stopping = false
@@ -284,8 +284,8 @@ class StreamService : Service() {
         val n = Notification.Builder(this, CHANNEL)
             .setSmallIcon(android.R.drawable.presence_video_online)
             .setContentTitle("Transmitiendo pantalla")
-            .setContentText(u ?: "Preparando…")
-            .setStyle(Notification.BigTextStyle().bigText(if (u != null) "Abre en el navegador:\n$u" else "Preparando…"))
+            .setContentText(if (u != null) "Enlace listo: cópialo desde la burbuja" else "Preparando…")
+            .setStyle(Notification.BigTextStyle().bigText(if (u != null) "Enlace listo: toca «Copiar enlace» en la burbuja y ábrelo en el otro dispositivo." else "Preparando…"))
             .setOngoing(true)
             .addAction(action)
             .build()
