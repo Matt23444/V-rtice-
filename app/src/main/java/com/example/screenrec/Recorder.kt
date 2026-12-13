@@ -12,6 +12,13 @@ import android.media.MediaFormat
 import android.media.MediaMuxer
 import android.media.MediaRecorder
 import android.media.projection.MediaProjection
+import android.graphics.Bitmap
+import android.graphics.PixelFormat
+import android.media.ImageReader
+import android.os.Build
+import android.os.Bundle
+import android.os.Handler
+import android.os.HandlerThread
 import android.os.Process
 import android.view.Surface
 import java.io.FileDescriptor
@@ -54,6 +61,11 @@ class Recorder(
     @Volatile private var running = false
     private var audioOn = false
 
+    private val clock = PauseClock()
+    @Volatile var paused = false
+        private set
+    private val muxInfo = MediaCodec.BufferInfo()
+
     private var originUs = 0L
     private var vBaseUs = Long.MIN_VALUE
     private var lastV = -1L
@@ -84,27 +96,71 @@ class Recorder(
 
     // ---------------------------------------------------------------- video
 
-    private fun setupVideo() {
-        val fmt = MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC, width, height).apply {
+    private fun videoFormat(high: Boolean): MediaFormat =
+        MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC, width, height).apply {
             setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface)
             setInteger(MediaFormat.KEY_BIT_RATE, videoBitrate)
             setInteger(MediaFormat.KEY_FRAME_RATE, fps)
             setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 2)
-            // En directo conviene un bitrate constante (YouTube lo prefiere).
-            if (rtmp != null) {
-                setInteger(MediaFormat.KEY_BITRATE_MODE, MediaCodecInfo.EncoderCapabilities.BITRATE_MODE_CBR)
-            }
+            // Directo: bitrate constante (YouTube lo prefiere). Archivo: variable (mejor calidad por tamaño).
+            setInteger(
+                MediaFormat.KEY_BITRATE_MODE,
+                if (rtmp != null) MediaCodecInfo.EncoderCapabilities.BITRATE_MODE_CBR
+                else MediaCodecInfo.EncoderCapabilities.BITRATE_MODE_VBR
+            )
             // Si la pantalla está quieta, repite el último fotograma para no dejar huecos.
-            setLong(MediaFormat.KEY_REPEAT_PREVIOUS_FRAME_AFTER, 200_000L)
+            setLong(MediaFormat.KEY_REPEAT_PREVIOUS_FRAME_AFTER, if (rtmp != null) 200_000L else 500_000L)
+            setInteger(MediaFormat.KEY_PRIORITY, 0)   // tiempo real
+            if (rtmp != null) setInteger(MediaFormat.KEY_LATENCY, 1)
+            if (Build.VERSION.SDK_INT >= 29) setInteger(MediaFormat.KEY_MAX_B_FRAMES, 0)
+            if (high) {
+                setInteger(MediaFormat.KEY_PROFILE, MediaCodecInfo.CodecProfileLevel.AVCProfileHigh)
+                setInteger(MediaFormat.KEY_LEVEL, highLevel())
+            }
         }
-        val codec = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_VIDEO_AVC)
-        codec.configure(fmt, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
-        val surface = codec.createInputSurface()
-        codec.start()
-        vCodec = codec
+
+    /** Nivel más alto que el codificador admite con el perfil High, o 0 si no lo admite. */
+    private fun highLevel(): Int {
+        var best = 0
+        try {
+            val info = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_VIDEO_AVC).let {
+                val i = it.codecInfo
+                it.release()
+                i
+            }
+            for (pl in info.getCapabilitiesForType(MediaFormat.MIMETYPE_VIDEO_AVC).profileLevels) {
+                if (pl.profile == MediaCodecInfo.CodecProfileLevel.AVCProfileHigh && pl.level > best) best = pl.level
+            }
+        } catch (ex: Exception) {
+        }
+        return best
+    }
+
+    private fun setupVideo() {
+        var codec: MediaCodec? = null
+        val tryHigh = highLevel() > 0
+        for (high in if (tryHigh) listOf(true, false) else listOf(false)) {
+            try {
+                val c = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_VIDEO_AVC)
+                try {
+                    c.configure(videoFormat(high), null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
+                } catch (ex: Exception) {
+                    c.release()
+                    throw ex
+                }
+                codec = c
+                break
+            } catch (ex: Exception) {
+                if (!high) throw ex
+            }
+        }
+        val c = codec ?: throw IllegalStateException("No hay codificador de video")
+        val surface = c.createInputSurface()
+        c.start()
+        vCodec = c
         inputSurface = surface
         display = projection.createVirtualDisplay(
-            "ScreenRec", width, height, dpi,
+            "Vortice", width, height, dpi,
             DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR, surface, null, null
         )
     }
@@ -112,9 +168,10 @@ class Recorder(
     private fun videoLoop() {
         val codec = vCodec ?: return
         val info = MediaCodec.BufferInfo()
+        Process.setThreadPriority(Process.THREAD_PRIORITY_DISPLAY)
         try {
             while (true) {
-                val i = codec.dequeueOutputBuffer(info, 10_000)
+                val i = codec.dequeueOutputBuffer(info, 50_000)
                 if (i == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
                     if (rtmp == null) synchronized(lock) {
                         vTrack = muxer!!.addTrack(codec.outputFormat)
@@ -209,17 +266,23 @@ class Recorder(
         b[i + 1] = ((c shr 8) and 0xFF).toByte()
     }
 
+    private class Chunk(val data: ByteArray) { @JvmField var len = 0 }
+
     /** Lee una fuente de audio en su propio hilo. Si se pierde (p. ej. cambian los auriculares), la vuelve a crear. */
     private inner class Reader(private val isInternal: Boolean, first: AudioRecord) :
         Thread(if (isInternal) "rec-in" else "rec-mic") {
-        val queue = ArrayBlockingQueue<ByteArray>(12)
+        val queue = ArrayBlockingQueue<Chunk>(12)
+        val free = ArrayBlockingQueue<Chunk>(16)
         @Volatile var alive = true
         private var rec: AudioRecord? = first
+        private val size = if (isInternal) 4096 else 2048
+
+        init {
+            repeat(16) { free.offer(Chunk(ByteArray(size))) }
+        }
 
         override fun run() {
             Process.setThreadPriority(Process.THREAD_PRIORITY_URGENT_AUDIO)
-            val size = if (isInternal) 4096 else 2048
-            val buf = ByteArray(size)
             try { rec?.startRecording() } catch (ex: Exception) { drop() }
             while (alive) {
                 val r = rec
@@ -236,18 +299,28 @@ class Recorder(
                     }
                     continue
                 }
-                val n = try { r.read(buf, 0, size) } catch (ex: Exception) { -1 }
+                val c = free.poll() ?: queue.poll()
+                if (c == null) { try { sleep(5) } catch (ex: InterruptedException) { break }; continue }
+                val n = try { r.read(c.data, 0, size) } catch (ex: Exception) { -1 }
                 if (n > 0) {
-                    val c = buf.copyOf(n)
+                    c.len = n
                     if (!queue.offer(c)) {
-                        queue.poll()
+                        queue.poll()?.let { free.offer(it) }
                         queue.offer(c)
                     }
-                } else if (n < 0) {
-                    drop()
+                } else {
+                    free.offer(c)
+                    if (n < 0) drop()
                 }
             }
             drop()
+        }
+
+        fun recycle(c: Chunk) { free.offer(c) }
+
+        /** Descarta lo acumulado (al reanudar, para no mezclar audio viejo). */
+        fun flush() {
+            while (true) free.offer(queue.poll() ?: break)
         }
 
         private fun drop() {
@@ -269,18 +342,18 @@ class Recorder(
     }
 
     /** Mezcla un bloque de 1024 muestras: interno (estéreo) + micrófono (mono). Si falta una fuente, va en silencio. */
-    private fun mixChunk(a: ByteArray?, m: ByteArray?, out: ByteArray, hasIn: Boolean, hasMic: Boolean) {
+    private fun mixChunk(a: Chunk?, m: Chunk?, out: ByteArray, hasIn: Boolean, hasMic: Boolean) {
         val gA = if (hasMic) 0.85f else 1f
         val gM = if (hasIn) 1.6f else 1.3f
         for (f in 0 until 1024) {
             var l = 0f
             var r = 0f
-            if (a != null && f * 4 + 3 < a.size) {
-                l += sample(a, f * 4) * gA
-                r += sample(a, f * 4 + 2) * gA
+            if (a != null && f * 4 + 3 < a.len) {
+                l += sample(a.data, f * 4) * gA
+                r += sample(a.data, f * 4 + 2) * gA
             }
-            if (m != null && f * 2 + 1 < m.size) {
-                val v = sample(m, f * 2) * gM
+            if (m != null && f * 2 + 1 < m.len) {
+                val v = sample(m.data, f * 2) * gM
                 l += v
                 r += v
             }
@@ -289,8 +362,9 @@ class Recorder(
         }
     }
 
-    private fun takeLatest(q: ArrayBlockingQueue<ByteArray>): ByteArray? {
-        while (q.size > 3) q.poll()   // si se acumula retraso, se descarta lo más viejo
+    private fun takeLatest(r: Reader): Chunk? {
+        val q = r.queue
+        while (q.size > 3) q.poll()?.let { r.recycle(it) }   // si se acumula retraso, se descarta lo más viejo
         return q.poll()
     }
 
@@ -326,17 +400,28 @@ class Recorder(
             micR?.start()
             val startNs = System.nanoTime()
             val baseUs = (startNs / 1000 - originUs).coerceAtLeast(0L)
+            var wasPaused = false
             while (running) {
-                val due = startNs + (chunks + 1) * frameNs
+                if (paused) {
+                    // En pausa: no se alimenta el codificador; solo se vacían las fuentes.
+                    inR?.flush(); micR?.flush()
+                    wasPaused = true
+                    LockSupport.parkNanos(20_000_000L)
+                    continue
+                }
+                if (wasPaused) { inR?.flush(); micR?.flush(); wasPaused = false }
+                val due = startNs + (chunks + 1) * frameNs + clock.totalPaused() * 1000L
                 var wait = due - System.nanoTime()
                 while (wait > 0 && running) {
                     LockSupport.parkNanos(wait)
                     wait = due - System.nanoTime()
                 }
                 if (!running) break
-                val a = inR?.let { takeLatest(it.queue) }
-                val m = micR?.let { takeLatest(it.queue) }
+                val a = inR?.let { takeLatest(it) }
+                val m = micR?.let { takeLatest(it) }
                 mixChunk(a, m, out, inR != null, micR != null)
+                if (a != null) inR?.recycle(a)
+                if (m != null) micR?.recycle(m)
                 feedAudio(codec, out, baseUs + chunks * 1024L * 1_000_000L / SAMPLE_RATE)
                 chunks++
                 drainAudio(codec, info, 0)
@@ -419,7 +504,17 @@ class Recorder(
                     val d = info.presentationTimeUs - originUs
                     vBaseUs = if (d in -2_000_000L..10_000_000L) originUs else info.presentationTimeUs
                 }
-                pts = (info.presentationTimeUs - vBaseUs).coerceAtLeast(0L)
+                val rel: Long
+                if (vBaseUs == originUs) {
+                    // Mismo reloj: se descartan los fotogramas de la pausa y se resta el tiempo pausado.
+                    val m = clock.map(info.presentationTimeUs)
+                    if (m < 0) return
+                    rel = m - vBaseUs
+                } else {
+                    if (clock.isPaused()) return
+                    rel = info.presentationTimeUs - vBaseUs - clock.totalPaused()
+                }
+                pts = rel.coerceAtLeast(0L)
                 if (pts <= lastV) pts = lastV + 1
                 lastV = pts
             } else {
@@ -445,7 +540,7 @@ class Recorder(
                 pending.add(Sample(isVideo, copy, pts, info.flags))
                 return
             }
-            val bi = MediaCodec.BufferInfo()
+            val bi = muxInfo
             bi.set(info.offset, info.size, pts, info.flags)
             try {
                 muxer!!.writeSampleData(if (isVideo) vTrack else aTrack, buf, bi)
@@ -470,6 +565,65 @@ class Recorder(
             }
             pending.clear()
         }
+    }
+
+    // ---------------------------------------------------------------- pausa y captura
+
+    private fun nowUs() = System.nanoTime() / 1000
+
+    fun pause() {
+        if (!running || paused || rtmp != null) return
+        clock.pause(nowUs())
+        paused = true
+        try {
+            vCodec?.setParameters(Bundle().apply { putInt(MediaCodec.PARAMETER_KEY_SUSPEND, 1) })
+        } catch (ex: Exception) {}
+    }
+
+    fun resume() {
+        if (!running || !paused) return
+        clock.resume(nowUs())
+        try {
+            vCodec?.setParameters(Bundle().apply {
+                putInt(MediaCodec.PARAMETER_KEY_SUSPEND, 0)
+                putInt(MediaCodec.PARAMETER_KEY_REQUEST_SYNC_FRAME, 0)
+            })
+        } catch (ex: Exception) {}
+        paused = false
+    }
+
+    /**
+     * Toma un fotograma sin pedir otro permiso de captura: durante un instante la pantalla virtual
+     * (la misma de la grabación) se redirige a un ImageReader y luego vuelve al codificador.
+     * La imagen sale al tamaño de la grabación. Llamar desde un hilo que no sea el principal.
+     */
+    fun grabFrame(): Bitmap? {
+        val d = display ?: return null
+        val surf = inputSurface ?: return null
+        val ht = HandlerThread("rec-shot").also { it.start() }
+        val reader = ImageReader.newInstance(width, height, PixelFormat.RGBA_8888, 2)
+        val latch = java.util.concurrent.CountDownLatch(1)
+        var bmp: Bitmap? = null
+        reader.setOnImageAvailableListener({ r ->
+            val img = try { r.acquireLatestImage() } catch (ex: Exception) { null }
+            if (img != null) {
+                if (bmp == null) {
+                    try { bmp = Store.toBitmap(img) } catch (ex: Exception) {}
+                    latch.countDown()
+                }
+                img.close()
+            }
+        }, Handler(ht.looper))
+        try {
+            d.surface = reader.surface
+            latch.await(1500, java.util.concurrent.TimeUnit.MILLISECONDS)
+        } catch (ex: Exception) {
+        } finally {
+            try { d.surface = surf } catch (ex: Exception) {}
+            reader.close()
+            ht.quitSafely()
+        }
+        return bmp
     }
 
     // ---------------------------------------------------------------- stop

@@ -51,6 +51,24 @@
             android:exported="false"
             android:foregroundServiceType="mediaProjection" />
 
+        <!-- Captura de pantalla de un solo fotograma -->
+        <service
+            android:name=".ShotService"
+            android:exported="false"
+            android:foregroundServiceType="mediaProjection" />
+
+        <!-- Mosaico de Ajustes rápidos -->
+        <service
+            android:name=".QuickTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_tile_rec"
+            android:label="Vórtice"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
         <!-- Servicio que graba -->
         <service
             android:name=".RecordService"
