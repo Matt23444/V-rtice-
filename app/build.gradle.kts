@@ -8,11 +8,11 @@ android {
     compileSdk = 34
 
     defaultConfig {
-        applicationId = "com.vortice.rec"
-        minSdk = 29          // Captura de audio interno exige Android 10+
+        applicationId = "com.vortice.app2"   // app aparte de la v1 (com.vortice.rec): se pueden tener las dos
+        minSdk = 26          // Android 8+. El audio interno solo existe desde Android 10 (se desactiva antes)
         targetSdk = 34
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 20
+        versionName = "2.0.0"
     }
 
     buildTypes {
@@ -36,4 +36,15 @@ android {
         checkReleaseBuilds = false
         abortOnError = false
     }
+}
+
+dependencies {
+    // Editor de video y reproductor (Media3). Todo el trabajo pesado lo hace el hardware del teléfono.
+    implementation("androidx.media3:media3-transformer:1.3.1")
+    implementation("androidx.media3:media3-effect:1.3.1")
+    implementation("androidx.media3:media3-common:1.3.1")
+    implementation("androidx.media3:media3-exoplayer:1.3.1")
+    implementation("androidx.media3:media3-ui:1.3.1")
+    // Código QR para abrir el enlace de la transmisión
+    implementation("com.google.zxing:core:3.5.3")
 }

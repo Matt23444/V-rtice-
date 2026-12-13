@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Tema base: sin barra de título; los colores los pone la propia app (Ui.kt) según el tema del sistema. -->
+    <style name="Theme.Vortice" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/vx_bg</item>
+        <item name="android:statusBarColor">@color/vx_bg</item>
+        <item name="android:navigationBarColor">@color/vx_bg</item>
+        <item name="android:windowLightStatusBar">true</item>
+    </style>
+</resources>

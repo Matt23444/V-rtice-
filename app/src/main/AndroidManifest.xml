@@ -14,8 +14,8 @@
         android:allowBackup="false"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher_round"
-        android:label="Vórtice"
-        android:theme="@android:style/Theme.DeviceDefault.DayNight">
+        android:label="Vórtice 2"
+        android:theme="@style/Theme.Vortice">
 
         <activity
             android:name=".MainActivity"
