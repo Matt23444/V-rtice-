@@ -66,7 +66,7 @@ class EditorActivity : Activity() {
 
     private var player: ExoPlayer? = null
     private var texture: TextureView? = null
-    private lateinit var overlay: LayersView
+    private lateinit var capas: LayersView
     private lateinit var range: RangeBar
     private lateinit var times: TextView
     private lateinit var sizeBar: SeekBar
@@ -175,9 +175,9 @@ class EditorActivity : Activity() {
         }
         val tv = TextureView(this)
         texture = tv
-        overlay = LayersView(this, layers)
+        capas = LayersView(this, layers)
         box.addView(tv, FrameLayout.LayoutParams(-1, -1))
-        box.addView(overlay, FrameLayout.LayoutParams(-1, -1))
+        box.addView(capas, FrameLayout.LayoutParams(-1, -1))
         val stage = FrameLayout(this)
         stage.addView(box, FrameLayout.LayoutParams(-1, -1, Gravity.CENTER))
         stage.setOnClickListener { togglePlay() }
@@ -200,10 +200,10 @@ class EditorActivity : Activity() {
             visibility = View.GONE
             setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
                 override fun onProgressChanged(s: SeekBar?, v: Int, fromUser: Boolean) {
-                    val l = overlay.selected ?: return
+                    val l = capas.selected ?: return
                     if (!fromUser) return
                     l.size = if (l.image != null) 0.05f + v / 100f * 0.95f else 0.02f + v / 100f * 0.23f
-                    overlay.invalidate()
+                    capas.invalidate()
                 }
                 override fun onStartTrackingTouch(s: SeekBar?) {}
                 override fun onStopTrackingTouch(s: SeekBar?) {}
@@ -260,7 +260,7 @@ class EditorActivity : Activity() {
             Ui.tonal(this, "+ Texto") { askText() },
             Ui.tonal(this, "+ Imagen") { pick("image/*", PICK_IMAGE) },
             Ui.tonal(this, "Quitar capa") {
-                overlay.selected?.let { layers.remove(it) }
+                capas.selected?.let { layers.remove(it) }
                 select(layers.lastOrNull())
             }
         )
@@ -268,13 +268,13 @@ class EditorActivity : Activity() {
             Ui.tonal(this, "Extraer audio") { export(audioOnly = true) },
             Ui.primary(this, "Exportar video") { export(audioOnly = false) }
         )
-        overlay.setOnTouchListener { _, e ->
+        capas.setOnTouchListener { _, e ->
             if (layers.isEmpty()) {
                 if (e.actionMasked == android.view.MotionEvent.ACTION_UP) togglePlay()
                 true
             } else {
-                overlay.onTouchEvent(e)
-                if (e.actionMasked == android.view.MotionEvent.ACTION_DOWN) select(overlay.selected)
+                capas.onTouchEvent(e)
+                if (e.actionMasked == android.view.MotionEvent.ACTION_DOWN) select(capas.selected)
                 true
             }
         }
@@ -296,13 +296,13 @@ class EditorActivity : Activity() {
     }
 
     private fun select(l: Layer?) {
-        overlay.selected = l
+        capas.selected = l
         sizeBar.visibility = if (l == null) View.GONE else View.VISIBLE
         if (l != null) {
             val v = if (l.image != null) (l.size - 0.05f) / 0.95f else (l.size - 0.02f) / 0.23f
             sizeBar.progress = (v * 100).toInt()
         }
-        overlay.invalidate()
+        capas.invalidate()
     }
 
     private fun askText() {
