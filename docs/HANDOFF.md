@@ -14,8 +14,8 @@ Español neutro (sin modismos argentinos). Motorola g04s Android 14, netbook Win
 - Contrato técnico completo: docs/V2.md
 
 ## Estado
-- HECHO: base v2 (rama v2), REC (rama v2-rec, CI verde, sin probar en dispositivo).
-- PENDIENTE: UI (MainActivity con navegación Inicio/Galería/Editor/Ajustes, galería, PlayerActivity, EditorActivity; partir de origin/v2-rec), STREAM (FragMp4Muxer, /live, visor MSE, adaptativo, QrCode.kt, CfgStream.kt), WIN (paridad Windows + YouTube con ffmpeg + QR + tema).
+- HECHO e integrado en v2: base, REC (grabación y overlay) y UI (Inicio, Galería, Reproductor, Editor, Ajustes). CI verde; sin probar en dispositivo.
+- PENDIENTE: STREAM (FragMp4Muxer, /live, visor MSE, adaptativo, QrCode.kt, CfgStream.kt), WIN (paridad Windows + YouTube con ffmpeg + QR + tema).
 - Luego: integrar ramas en v2, insertar QR en el panel (onStreamPanel), copiar viewer.html a windows/, CI verde, dar enlaces de descarga.
 - Hacer las áreas de una en una (en paralelo se agota el límite de uso).
 - Commits: terminar con "Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>".
