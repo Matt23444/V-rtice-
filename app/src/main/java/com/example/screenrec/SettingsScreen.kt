@@ -1,0 +1,92 @@
+package com.example.screenrec
+
+import android.text.Editable
+import android.text.InputType
+import android.text.TextWatcher
+import android.view.View
+import android.widget.EditText
+import android.widget.LinearLayout
+import android.widget.ScrollView
+
+/** Ajustes de grabación, burbuja y transmisión. Los mismos que usa la burbuja. */
+class SettingsScreen(private val a: MainActivity) : Screen {
+
+    private val col = LinearLayout(a).apply {
+        orientation = LinearLayout.VERTICAL
+        val p = Ui.dp(context, 20)
+        setPadding(p, p, p, p)
+    }
+    override val view: View = ScrollView(a).apply { addView(col) }
+
+    private fun onOff(v: Boolean) = if (v) "Sí" else "No"
+
+    private fun LinearLayout.row(name: String, value: () -> String, change: () -> Unit) {
+        lateinit var r: LinearLayout
+        r = Ui.settingRow(a, name, value()) {
+            change()
+            Ui.setRowValue(r, value())
+        }
+        addView(r)
+    }
+
+    private fun group(title: String, fill: LinearLayout.() -> Unit) {
+        col.addView(Ui.label(a, title))
+        col.addView(Ui.space(a, 8))
+        col.addView(Ui.card(a, 12).apply(fill))
+        col.addView(Ui.space(a, 20))
+    }
+
+    override fun onShow() {
+        col.removeAllViews()
+        col.addView(Ui.title(a, "Ajustes"))
+        col.addView(Ui.space(a, 16))
+
+        group("Video") {
+            row("Resolución", { "${Cfg.resolution(a)}p" }) { Cfg.cycle(a, "res", Cfg.RES.size, Cfg.DEF_RES) }
+            row("Fotogramas por segundo", { "${Cfg.fps(a)}" }) { Cfg.cycle(a, "fps", Cfg.FPS.size, Cfg.DEF_FPS) }
+            row("Calidad de video", { "${Cfg.videoKbps(a) / 1000} Mbps" }) {
+                Cfg.cycle(a, "video", Cfg.VIDEO_KBPS.size, Cfg.DEF_VIDEO)
+            }
+        }
+        group("Sonido") {
+            row("Audio interno", { onOff(Cfg.audioOn(a)) }) { Cfg.toggleAudio(a) }
+            row("Micrófono", { onOff(Cfg.micOn(a)) }) { Cfg.toggleMic(a) }
+            row("Calidad de audio", { "${Cfg.audioKbps(a)} kbps" }) {
+                Cfg.cycle(a, "audioq", Cfg.AUDIO_KBPS.size, Cfg.DEF_AUDIO_Q)
+            }
+        }
+        group("Grabación") {
+            row("Cuenta atrás", { Cfg.countdownName(a) }) { Cfg.cycle(a, "countdown", Cfg.COUNTDOWN.size, 1) }
+            row("Parada automática", { Cfg.autoStopName(a) }) { Cfg.cycle(a, "autostop", Cfg.AUTOSTOP.size, 0) }
+        }
+        group("Burbuja") {
+            row("Ocultar al grabar", { onOff(Cfg.hideBubble(a)) }) { Cfg.toggleHideBubble(a) }
+            row("Esconder en el borde", { onOff(Cfg.dockOn(a)) }) { Cfg.toggleDock(a) }
+            row("Opacidad", { "${Cfg.opacity(a)} %" }) { Cfg.cycle(a, "opacity", Cfg.OPACITY.size, 0) }
+        }
+        group("Transmisión por Wi-Fi") {
+            row("Resolución", { "${Cfg.streamRes(a)}p" }) { Cfg.cycle(a, "sres", Cfg.STREAM_RES.size, Cfg.DEF_SRES) }
+            row("Fotogramas por segundo", { "${Cfg.streamFps(a)}" }) {
+                Cfg.cycle(a, "sfps", Cfg.STREAM_FPS.size, Cfg.DEF_SFPS)
+            }
+            row("Calidad", { Cfg.streamQualityName(a) }) { Cfg.cycle(a, "sq", Cfg.STREAM_Q.size, Cfg.DEF_SQ) }
+            row("Sonido", { onOff(Cfg.streamAudioOn(a)) }) { Cfg.toggleStreamAudio(a) }
+        }
+        group("YouTube en vivo") {
+            addView(Ui.body(a, "Clave de transmisión (YouTube Studio → Crear → Transmitir en vivo). Es como una contraseña.", 13f, dim = true))
+            addView(EditText(a).apply {
+                hint = "Clave de transmisión"
+                inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+                setSingleLine(true)
+                setTextColor(Ui.colors(a).text)
+                setHintTextColor(Ui.colors(a).dim)
+                setText(Cfg.ytKey(a))
+                addTextChangedListener(object : TextWatcher {
+                    override fun afterTextChanged(s: Editable?) { Cfg.setYtKey(a, s?.toString() ?: "") }
+                    override fun beforeTextChanged(s: CharSequence?, st: Int, c: Int, n: Int) {}
+                    override fun onTextChanged(s: CharSequence?, st: Int, b: Int, c: Int) {}
+                })
+            })
+        }
+    }
+}

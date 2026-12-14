@@ -102,4 +102,14 @@ object Cfg {
     fun fps(c: Context) = FPS[idx(c, "fps", DEF_FPS)]
     fun videoKbps(c: Context) = VIDEO_KBPS[idx(c, "video", DEF_VIDEO)]
     fun audioKbps(c: Context) = AUDIO_KBPS[idx(c, "audioq", DEF_AUDIO_Q)]
+
+    // --- Grabación: cuenta atrás y parada automática
+    val COUNTDOWN = intArrayOf(0, 3, 5)
+    fun countdownSec(c: Context) = COUNTDOWN[idx(c, "countdown", 1).coerceIn(0, COUNTDOWN.size - 1)]
+    fun countdownName(c: Context) = countdownSec(c).let { if (it == 0) "Apagada" else "$it s" }
+
+    /** Minutos de la parada automática (0 = apagada). */
+    val AUTOSTOP = intArrayOf(0, 1, 5, 10, 30, 60)
+    fun autoStopMin(c: Context) = AUTOSTOP[idx(c, "autostop", 0).coerceIn(0, AUTOSTOP.size - 1)]
+    fun autoStopName(c: Context) = autoStopMin(c).let { if (it == 0) "Apagada" else "$it min" }
 }

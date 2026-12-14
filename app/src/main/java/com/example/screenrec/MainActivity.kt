@@ -4,152 +4,133 @@ import android.Manifest
 import android.app.Activity
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.graphics.Typeface
-import android.net.Uri
 import android.os.Build
 import android.os.Bundle
-import android.provider.Settings
-import android.text.Editable
-import android.text.InputType
-import android.text.TextWatcher
-import android.widget.Button
-import android.widget.EditText
+import android.os.Handler
+import android.os.Looper
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup
+import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
-import android.widget.Toast
 
-/** Pantalla de inicio: pide los permisos y enciende o apaga el overlay. */
+/** Una pestaña de la pantalla principal. */
+interface Screen {
+    val view: View
+    fun onShow() {}
+    /** Se llama dos veces por segundo mientras está visible. */
+    fun onTick() {}
+}
+
+/** Pantalla principal con cuatro pestañas: Inicio, Galería, Editor y Ajustes. */
 class MainActivity : Activity() {
 
-    private lateinit var status: TextView
-    private lateinit var toggle: Button
+    private val names = arrayOf("Inicio", "Galería", "Editor", "Ajustes")
+    private val screens = arrayOfNulls<Screen>(4)
+    private val tabs = ArrayList<TextView>()
+    private lateinit var content: FrameLayout
+    private var current = 0
+
+    private val handler = Handler(Looper.getMainLooper())
+    private val tick = object : Runnable {
+        override fun run() {
+            screens[current]?.onTick()
+            handler.postDelayed(this, 500)
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val pad = (20 * resources.displayMetrics.density).toInt()
+        val k = Ui.colors(this)
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(pad, pad * 2, pad, pad)
+            setBackgroundColor(k.bg)
         }
-
-        root.addView(TextView(this).apply {
-            text = "Vórtice"
-            textSize = 32f
-            typeface = Typeface.DEFAULT_BOLD
-        })
-        root.addView(TextView(this).apply {
-            text = "Graba tu pantalla con el audio interno. Ligero y sin anuncios."
-            textSize = 15f
-            setPadding(0, 0, 0, pad)
-        })
-
-        status = TextView(this).apply {
-            textSize = 15f
-            setPadding(0, 0, 0, pad)
+        content = FrameLayout(this)
+        root.addView(content, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+        root.addView(Ui.divider(this))
+        val bar = LinearLayout(this).apply { setBackgroundColor(k.surface) }
+        names.forEachIndexed { i, n ->
+            val t = TextView(this).apply {
+                text = n
+                gravity = Gravity.CENTER
+                textSize = 13f
+                setPadding(0, Ui.dp(context, 18), 0, Ui.dp(context, 18))
+                setOnClickListener { select(i) }
+            }
+            tabs += t
+            bar.addView(t, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         }
-        root.addView(status)
-
-        root.addView(Button(this).apply {
-            text = "Conceder permisos"
-            isAllCaps = false
-            setOnClickListener { requestPerms() }
-        })
-        toggle = Button(this).apply {
-            isAllCaps = false
-            setOnClickListener { toggleOverlay() }
-        }
-        root.addView(toggle)
-
-        root.addView(TextView(this).apply {
-            text = "\nTransmitir en vivo a YouTube"
-            textSize = 16f
-            typeface = Typeface.DEFAULT_BOLD
-        })
-        root.addView(TextView(this).apply {
-            text = "Pega aquí tu clave de transmisión (YouTube Studio → Crear → Transmitir en vivo → " +
-                "Clave de transmisión). Es como una contraseña: no la compartas."
-            textSize = 13f
-        })
-        root.addView(EditText(this).apply {
-            hint = "Clave de transmisión"
-            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
-            setSingleLine(true)
-            setText(Cfg.ytKey(this@MainActivity))
-            addTextChangedListener(object : TextWatcher {
-                override fun afterTextChanged(s: Editable?) { Cfg.setYtKey(this@MainActivity, s?.toString() ?: "") }
-                override fun beforeTextChanged(s: CharSequence?, st: Int, c: Int, a: Int) {}
-                override fun onTextChanged(s: CharSequence?, st: Int, b: Int, c: Int) {}
-            })
-        })
-
-        root.addView(TextView(this).apply {
-            text = "\nCómo se usa: enciende el overlay y abre lo que quieras grabar. " +
-                "Toca la burbuja ● para grabar o ajustar la calidad. " +
-                "Si la burbuja se oculta durante la grabación, detén desde la notificación. " +
-                "Los videos se guardan en Películas/ScreenRec. " +
-                "Para el directo, toca «En vivo en YouTube» en la burbuja (usa los ajustes de grabación)."
-            textSize = 14f
-        })
+        root.addView(bar)
         setContentView(root)
+        select(savedInstanceState?.getInt("tab") ?: 0)
+    }
+
+    private fun screen(i: Int): Screen = screens[i] ?: when (i) {
+        0 -> HomeScreen(this)
+        1 -> GalleryScreen(this, editorMode = false)
+        2 -> GalleryScreen(this, editorMode = true)
+        else -> SettingsScreen(this)
+    }.also { screens[i] = it }
+
+    private fun select(i: Int) {
+        current = i
+        val k = Ui.colors(this)
+        tabs.forEachIndexed { n, t ->
+            t.setTextColor(if (n == i) k.accent else k.dim)
+            t.paint.isFakeBoldText = n == i
+            t.invalidate()
+        }
+        val s = screen(i)
+        content.removeAllViews()
+        content.addView(s.view)
+        s.onShow()
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putInt("tab", current)
     }
 
     override fun onResume() {
         super.onResume()
-        refreshStatus()
+        screens[current]?.onShow()
+        handler.post(tick)
     }
 
-    private fun has(p: String) = checkSelfPermission(p) == PackageManager.PERMISSION_GRANTED
-
-    private fun refreshStatus() {
-        val audio = has(Manifest.permission.RECORD_AUDIO)
-        val notif = Build.VERSION.SDK_INT < 33 || has(Manifest.permission.POST_NOTIFICATIONS)
-        val overlay = Settings.canDrawOverlays(this)
-        fun mark(ok: Boolean) = if (ok) "✔" else "✘"
-        status.text = "${mark(audio)} Permiso de audio\n" +
-            "${mark(notif)} Notificaciones\n" +
-            "${mark(overlay)} Mostrar sobre otras apps"
-        toggle.text = if (OverlayService.running) "Apagar overlay" else "Encender overlay"
-    }
-
-    private fun requestPerms() {
-        val missing = mutableListOf<String>()
-        if (!has(Manifest.permission.RECORD_AUDIO)) missing += Manifest.permission.RECORD_AUDIO
-        if (Build.VERSION.SDK_INT >= 33 && !has(Manifest.permission.POST_NOTIFICATIONS)) {
-            missing += Manifest.permission.POST_NOTIFICATIONS
-        }
-        if (missing.isNotEmpty()) {
-            requestPermissions(missing.toTypedArray(), 1)
-        } else {
-            openOverlaySettings()
-        }
+    override fun onPause() {
+        handler.removeCallbacks(tick)
+        super.onPause()
     }
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        refreshStatus()
-        if (!Settings.canDrawOverlays(this)) openOverlaySettings()
+        screens[current]?.onShow()
     }
 
-    private fun openOverlaySettings() {
-        if (Settings.canDrawOverlays(this)) {
-            refreshStatus()
-            return
+    fun has(p: String) = checkSelfPermission(p) == PackageManager.PERMISSION_GRANTED
+
+    /** Permisos de ejecución que todavía faltan. */
+    fun missingPermissions(): Array<String> {
+        val need = ArrayList<String>()
+        if (!has(Manifest.permission.RECORD_AUDIO)) need += Manifest.permission.RECORD_AUDIO
+        if (Build.VERSION.SDK_INT >= 33 && !has(Manifest.permission.POST_NOTIFICATIONS)) {
+            need += Manifest.permission.POST_NOTIFICATIONS
         }
-        Toast.makeText(this, "Activa «Permitir mostrar sobre otras apps»", Toast.LENGTH_LONG).show()
-        startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
+        if (Build.VERSION.SDK_INT <= 28 && !has(Manifest.permission.WRITE_EXTERNAL_STORAGE)) {
+            need += Manifest.permission.WRITE_EXTERNAL_STORAGE
+        }
+        return need.toTypedArray()
     }
 
-    private fun toggleOverlay() {
-        if (OverlayService.running) {
-            stopService(Intent(this, OverlayService::class.java))
-            toggle.text = "Encender overlay"
-            return
-        }
-        if (!Settings.canDrawOverlays(this)) {
-            requestPerms()
-            return
-        }
-        startForegroundService(Intent(this, OverlayService::class.java))
+    /** Pide la captura de pantalla en el modo indicado y aparta la app para que no salga en el video. */
+    fun capture(mode: String) {
+        startActivity(
+            Intent(this, CaptureRequestActivity::class.java)
+                .putExtra("mode", mode)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        )
         moveTaskToBack(true)
     }
 }
