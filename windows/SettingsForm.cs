@@ -49,7 +49,7 @@ namespace Vortice
             _yt = yt;
             _applyBubble = applyBubble;
 
-            Text = "Vórtice";
+            Text = "Nébula";
             Icon = Art.MakeIcon(32, false);
             FormBorderStyle = FormBorderStyle.FixedSingle;
             MaximizeBox = false;
@@ -239,8 +239,8 @@ namespace Vortice
         private void DeleteSelected()
         {
             if (Selected == null) return;
-            if (MessageBox.Show(this, "¿Borrar este archivo? No se puede deshacer.", "Vórtice", MessageBoxButtons.YesNo) != DialogResult.Yes) return;
-            try { File.Delete(Selected); } catch (Exception ex) { MessageBox.Show(this, ex.Message, "Vórtice"); }
+            if (MessageBox.Show(this, "¿Borrar este archivo? No se puede deshacer.", "Nébula", MessageBoxButtons.YesNo) != DialogResult.Yes) return;
+            try { File.Delete(Selected); } catch (Exception ex) { MessageBox.Show(this, ex.Message, "Nébula"); }
             LoadFiles();
         }
 

@@ -29,7 +29,7 @@ class HomeScreen(private val a: MainActivity) : Screen {
     }
     private val copy = Ui.tonal(a, "Copiar enlace") {
         val u = StreamService.url ?: return@tonal
-        a.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("Vórtice", u))
+        a.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("Nébula", u))
         Toast.makeText(a, "Enlace copiado", Toast.LENGTH_SHORT).show()
     }
     private val yt = Ui.tonal(a, "") {
@@ -52,7 +52,7 @@ class HomeScreen(private val a: MainActivity) : Screen {
             val p = Ui.dp(context, 20)
             setPadding(p, p, p, p)
         }
-        col.addView(Ui.title(a, "Vórtice", 32f))
+        col.addView(Ui.title(a, "Nébula", 32f))
         col.addView(state)
         col.addView(Ui.space(a, 16))
         col.addView(perms)
@@ -107,7 +107,7 @@ class HomeScreen(private val a: MainActivity) : Screen {
         perms.visibility = if (missing.isEmpty() && overlay) View.GONE else View.VISIBLE
         perms.addView(Ui.label(a, "Falta un paso"))
         perms.addView(Ui.space(a, 8))
-        perms.addView(Ui.body(a, "Vórtice necesita permisos para grabar el sonido, avisarte y mostrar la burbuja."))
+        perms.addView(Ui.body(a, "Nébula necesita permisos para grabar el sonido, avisarte y mostrar la burbuja."))
         perms.addView(Ui.space(a, 8))
         perms.addView(Ui.primary(a, "Conceder permisos") {
             if (a.missingPermissions().isNotEmpty()) a.requestPermissions(a.missingPermissions(), 1)

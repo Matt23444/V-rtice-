@@ -41,7 +41,7 @@ namespace Vortice
             menu.Items.Add("Pausar / Continuar", null, (s, e) => ctl.TogglePause());
             menu.Items.Add("Captura de pantalla", null, (s, e) => shot());
             menu.Items.Add("Dibujar en pantalla", null, (s, e) => DrawOverlay.Toggle());
-            menu.Items.Add("Abrir Vórtice…", null, (s, e) => openSettings());
+            menu.Items.Add("Abrir Nébula…", null, (s, e) => openSettings());
             menu.Items.Add("Salir", null, (s, e) => exit());
             ContextMenuStrip = menu;
         }

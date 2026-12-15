@@ -7,7 +7,9 @@
     <Platforms>x64</Platforms>
     <Platform Condition="'$(Platform)' == '' Or '$(Platform)' == 'AnyCPU'">x64</Platform>
     <UseWindowsForms>true</UseWindowsForms>
-    <AssemblyName>Vortice</AssemblyName>
+    <AssemblyName>Nebula</AssemblyName>
+    <Product>Nébula</Product>
+    <AssemblyTitle>Nébula</AssemblyTitle>
     <RootNamespace>Vortice</RootNamespace>
     <ApplicationIcon>app.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>

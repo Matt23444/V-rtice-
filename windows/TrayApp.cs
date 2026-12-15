@@ -34,7 +34,7 @@ namespace Vortice
             menu.Items.Add("Pausar / Continuar", null, (s, e) => _ctl.TogglePause());
             menu.Items.Add("Captura de pantalla", null, (s, e) => TakeShot());
             menu.Items.Add("Dibujar en pantalla", null, (s, e) => DrawOverlay.Toggle());
-            menu.Items.Add("Abrir Vórtice…", null, (s, e) => ShowSettings());
+            menu.Items.Add("Abrir Nébula…", null, (s, e) => ShowSettings());
             menu.Items.Add("Abrir carpeta de videos", null, (s, e) => OpenFolder());
             menu.Items.Add(new ToolStripSeparator());
             menu.Items.Add("Salir", null, (s, e) => ExitApp());
@@ -42,23 +42,23 @@ namespace Vortice
             _tray = new NotifyIcon
             {
                 Icon = _idle,
-                Text = "Vórtice",
+                Text = "Nébula",
                 Visible = true,
                 ContextMenuStrip = menu,
             };
             _tray.MouseDoubleClick += (s, e) => { if (e.Button == MouseButtons.Left) ShowSettings(); };
 
             _ctl.StateChanged += OnState;
-            _ctl.Info += msg => _tray.ShowBalloonTip(3000, "Vórtice", msg, ToolTipIcon.Info);
-            _stream.Info += msg => _tray.ShowBalloonTip(4000, "Vórtice", msg, ToolTipIcon.Info);
-            _stream.StateChanged += () => _tray.Text = _stream.Running ? "Vórtice — transmitiendo" : "Vórtice";
+            _ctl.Info += msg => _tray.ShowBalloonTip(3000, "Nébula", msg, ToolTipIcon.Info);
+            _stream.Info += msg => _tray.ShowBalloonTip(4000, "Nébula", msg, ToolTipIcon.Info);
+            _stream.StateChanged += () => _tray.Text = _stream.Running ? "Nébula — transmitiendo" : "Nébula";
 
-            _yt.Info += msg => _tray.ShowBalloonTip(4000, "Vórtice", msg, ToolTipIcon.Info);
+            _yt.Info += msg => _tray.ShowBalloonTip(4000, "Nébula", msg, ToolTipIcon.Info);
 
             _hotkey = new HotkeyWindow();
             _hotkey.Pressed += () => _ctl.Toggle();
             if (!_hotkey.Register())
-                _tray.ShowBalloonTip(4000, "Vórtice", "El atajo Ctrl+Alt+R ya está en uso por otro programa.", ToolTipIcon.Warning);
+                _tray.ShowBalloonTip(4000, "Nébula", "El atajo Ctrl+Alt+R ya está en uso por otro programa.", ToolTipIcon.Warning);
 
             ApplyBubble();
             ShowSettings();   // la primera vez se muestra la ventana de ajustes
@@ -99,8 +99,8 @@ namespace Vortice
             {
                 t.Stop();
                 t.Dispose();
-                try { Shot.Take(); _tray.ShowBalloonTip(2500, "Vórtice", "Captura guardada en Imágenes\\Vortice", ToolTipIcon.Info); }
-                catch (Exception ex) { _tray.ShowBalloonTip(3000, "Vórtice", "No se pudo capturar: " + ex.Message, ToolTipIcon.Warning); }
+                try { Shot.Take(); _tray.ShowBalloonTip(2500, "Nébula", "Captura guardada en Imágenes\\Vortice", ToolTipIcon.Info); }
+                catch (Exception ex) { _tray.ShowBalloonTip(3000, "Nébula", "No se pudo capturar: " + ex.Message, ToolTipIcon.Warning); }
                 if (shown) _settings.Show();
             };
             t.Start();
@@ -109,7 +109,7 @@ namespace Vortice
         private void OnState()
         {
             _tray.Icon = _ctl.Recording ? _rec : _idle;
-            _tray.Text = _ctl.Recording ? "Vórtice — grabando" : "Vórtice";
+            _tray.Text = _ctl.Recording ? "Nébula — grabando" : "Nébula";
             if (_bubble != null)
             {
                 _bubble.Invalidate();
@@ -129,7 +129,7 @@ namespace Vortice
         {
             if (_ctl.Recording)
             {
-                _tray.ShowBalloonTip(3000, "Vórtice", "Guardando la grabación antes de salir…", ToolTipIcon.Info);
+                _tray.ShowBalloonTip(3000, "Nébula", "Guardando la grabación antes de salir…", ToolTipIcon.Info);
                 _ctl.Stop();
                 var t = new Timer { Interval = 300 };
                 int n = 0;

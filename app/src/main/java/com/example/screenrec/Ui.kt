@@ -16,7 +16,7 @@ import android.widget.LinearLayout
 import android.widget.TextView
 
 /**
- * Sistema de diseño de Vórtice: minimalista, oscuro por defecto y claro si el teléfono está en tema claro.
+ * Sistema de diseño de Nébula: minimalista, oscuro por defecto y claro si el teléfono está en tema claro.
  * Todo se dibuja con vistas normales (sin librerías de interfaz pesadas) para que abrir y mover
  * pantallas sea instantáneo incluso en teléfonos modestos.
  *

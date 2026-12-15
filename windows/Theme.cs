@@ -5,7 +5,7 @@ using Microsoft.Win32;
 
 namespace Vortice
 {
-    /// <summary>Colores de Vórtice: oscuro, o claro si Windows está en tema claro.</summary>
+    /// <summary>Colores de Nébula: oscuro, o claro si Windows está en tema claro.</summary>
     internal static class Theme
     {
         public static readonly bool Dark = ReadDark();

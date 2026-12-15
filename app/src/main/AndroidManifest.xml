@@ -16,7 +16,7 @@
         android:allowBackup="false"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher_round"
-        android:label="Vórtice 2"
+        android:label="Nébula"
         android:theme="@style/Theme.Vortice">
 
         <activity
@@ -74,7 +74,7 @@
             android:name=".QuickTileService"
             android:exported="true"
             android:icon="@drawable/ic_tile_rec"
-            android:label="Vórtice"
+            android:label="Nébula"
             android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
             <intent-filter>
                 <action android:name="android.service.quicksettings.action.QS_TILE" />

@@ -326,7 +326,7 @@ class OverlayService : Service() {
 
         // Cabecera
         val head = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        head.addView(Ui.title(this, "Vórtice", 20f))
+        head.addView(Ui.title(this, "Nébula", 20f))
         statusTv = Ui.body(this, "", 13f, dim = true)
         head.addView(statusTv)
         panel.addRow(head, 14)
@@ -365,7 +365,7 @@ class OverlayService : Service() {
         copyBtn = Ui.tonal(this, "Copiar enlace") {
             val u = StreamService.url
             if (u != null) {
-                getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("Vórtice", u))
+                getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("Nébula", u))
                 Toast.makeText(this, "Enlace copiado", Toast.LENGTH_SHORT).show()
             }
         }
@@ -482,7 +482,7 @@ class OverlayService : Service() {
         if (RecordService.live) {
             startService(Intent(this, RecordService::class.java).setAction(RecordService.ACTION_STOP))
         } else if (Cfg.ytKey(this).isEmpty()) {
-            Toast.makeText(this, "Primero pega tu clave de YouTube en la app Vórtice", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, "Primero pega tu clave de YouTube en la app Nébula", Toast.LENGTH_LONG).show()
             startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         } else {
             startActivity(
@@ -702,7 +702,7 @@ class OverlayService : Service() {
         ).build()
         val n = Notification.Builder(this, CHANNEL)
             .setSmallIcon(android.R.drawable.presence_video_online)
-            .setContentTitle("Vórtice")
+            .setContentTitle("Nébula")
             .setContentText("Overlay activo")
             .setOngoing(true)
             .addAction(action)

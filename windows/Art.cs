@@ -5,41 +5,61 @@ using System.Drawing.Imaging;
 
 namespace Vortice
 {
-    /// <summary>Dibuja el logotipo (vórtice con punto de grabación) con GDI+.</summary>
+    /// <summary>Dibuja el logotipo de Nébula (galaxia de tres brazos con punto de grabación) con GDI+.</summary>
     internal static class Art
     {
+        private static readonly Color BgIn = ColorTranslator.FromHtml("#2E1D6B");
+        private static readonly Color BgOut = ColorTranslator.FromHtml("#0C0A20");
+        private static readonly Color Dot = ColorTranslator.FromHtml("#FF4D6A");
+
         public static void Draw(Graphics g, int s, bool recording)
         {
             g.SmoothingMode = SmoothingMode.AntiAlias;
             float u = s / 108f;
-            using (var bg = new SolidBrush(Color.FromArgb(255, 20, 18, 31)))
-                g.FillEllipse(bg, 0, 0, s - 1, s - 1);
 
-            Arc(g, u, Color.FromArgb(124, 77, 255), 28, 270);
-            Arc(g, u, Color.FromArgb(64, 196, 255), 19, 0);
-            Arc(g, u, Color.FromArgb(179, 136, 255), 10, 90);
+            using (var disc = new GraphicsPath())
+            {
+                disc.AddEllipse(0, 0, s - 1, s - 1);
+                using (var bg = new PathGradientBrush(disc))
+                {
+                    bg.CenterColor = BgIn;
+                    bg.SurroundColors = new[] { BgOut };
+                    g.FillPath(bg, disc);
+                }
+            }
+
+            if (s >= 40)
+                foreach (var st in IconGeometry.Stars)
+                    using (var b = new SolidBrush(Color.FromArgb(150, 255, 255, 255)))
+                        g.FillEllipse(b, (st[0] - st[2]) * u, (st[1] - st[2]) * u, 2 * st[2] * u, 2 * st[2] * u);
+
+            Circle(g, u, IconGeometry.CoreRadius, ColorTranslator.FromHtml(IconGeometry.CoreColor));
+            for (int i = 0; i < IconGeometry.Arms.Length; i++)
+            {
+                float[] a = IconGeometry.Arms[i];
+                var pts = new PointF[a.Length / 2];
+                for (int k = 0; k < pts.Length; k++) pts[k] = new PointF(a[2 * k] * u, a[2 * k + 1] * u);
+                using (var b = new SolidBrush(ColorTranslator.FromHtml(IconGeometry.ArmColors[i])))
+                    g.FillPolygon(b, pts);
+            }
+            foreach (var gl in IconGeometry.Glow)
+                Circle(g, u, gl[0], Color.FromArgb((int)(gl[1] * 255), 255, 228, 241));
+
+            Circle(g, u, 5.2f, Dot);
+            if (!recording) Circle(g, u, 1.5f, Color.FromArgb(217, 255, 255, 255), -1.7f);
 
             if (recording)
             {
-                using (var ring = new Pen(Color.FromArgb(255, 59, 78), 4 * u))
+                using (var ring = new Pen(Color.FromArgb(255, 59, 78), Math.Max(1.5f, 4 * u)))
                     g.DrawEllipse(ring, 2 * u, 2 * u, s - 1 - 4 * u, s - 1 - 4 * u);
                 g.FillRectangle(Brushes.White, 50 * u, 50 * u, 8 * u, 8 * u);
             }
-            else
-            {
-                using (var dot = new SolidBrush(Color.FromArgb(255, 59, 78)))
-                    g.FillEllipse(dot, 49.5f * u, 49.5f * u, 9 * u, 9 * u);
-            }
         }
 
-        private static void Arc(Graphics g, float u, Color c, float r, float start)
+        private static void Circle(Graphics g, float u, float r, Color c, float shift = 0f)
         {
-            using (var p = new Pen(c, 5 * u))
-            {
-                p.StartCap = LineCap.Round;
-                p.EndCap = LineCap.Round;
-                g.DrawArc(p, (54 - r) * u, (54 - r) * u, 2 * r * u, 2 * r * u, start, 270);
-            }
+            using (var b = new SolidBrush(c))
+                g.FillEllipse(b, (54 + shift - r) * u, (54 + shift - r) * u, 2 * r * u, 2 * r * u);
         }
 
         public static Icon MakeIcon(int size, bool recording)

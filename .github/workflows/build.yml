@@ -28,5 +28,5 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: Vortice-apk
+          name: Nebula-apk
           path: app/build/outputs/apk/release/*.apk

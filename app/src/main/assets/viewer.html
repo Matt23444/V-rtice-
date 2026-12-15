@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Vórtice</title>
+<title>Nébula</title>
 <style>
   html, body { margin: 0; height: 100%; background: #000; color: #fff; font-family: system-ui, sans-serif; overflow: hidden; }
   #v, #vc, #lv { position: fixed; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #000; }
@@ -27,7 +27,7 @@
 <video id="lv" muted autoplay playsinline hidden></video>
 <div id="gone" hidden>El usuario ha dejado de transmitir</div>
 <div id="bar">
-  <b>Vórtice</b>
+  <b>Nébula</b>
   <button id="fs">Pantalla completa</button>
   <button id="fl">Llenar pantalla</button>
   <button id="au" hidden>🔊 Activar audio</button>
@@ -344,7 +344,7 @@
   function saveRec() {
     var blob = new Blob(chunks, { type: (rec && rec.mimeType) || 'video/webm' });
     var d = new Date();
-    var name = 'Vortice_' + d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate()) + '_' +
+    var name = 'Nebula_' + d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate()) + '_' +
                pad(d.getHours()) + pad(d.getMinutes()) + pad(d.getSeconds()) + '.webm';
     var l = document.createElement('a');
     l.href = URL.createObjectURL(blob); l.download = name;

@@ -1,4 +1,4 @@
-# Vórtice
+# Nébula
 
 Grabador de pantalla con audio interno para Android 10 o superior. Sin librerías externas: usa el codificador por hardware del teléfono, así que el APK pesa muy poco y gasta poca CPU.
 
@@ -6,12 +6,12 @@ Grabador de pantalla con audio interno para Android 10 o superior. Sin librería
 
 1. En GitHub, crea un repositorio nuevo y sube todo el contenido de esta carpeta (incluida la carpeta oculta `.github`).
 2. Entra en la pestaña **Actions**. Si el flujo no arrancó solo, abre **Build APK** y pulsa **Run workflow**.
-3. Cuando termine (unos 3 a 5 minutos), abre la ejecución y descarga **Vortice-apk** en la sección *Artifacts*.
+3. Cuando termine (unos 3 a 5 minutos), abre la ejecución y descarga **Nebula-apk** en la sección *Artifacts*.
 4. Descomprime el ZIP, pasa el `.apk` al teléfono e instálalo (hay que permitir instalar desde esa fuente).
 
 ## Primer uso
 
-1. Abre **Vórtice** y pulsa **Conceder permisos** (audio, notificaciones y «Mostrar sobre otras apps»).
+1. Abre **Nébula** y pulsa **Conceder permisos** (audio, notificaciones y «Mostrar sobre otras apps»).
 2. Pulsa **Encender overlay**. Aparece una burbuja ● que puedes arrastrar.
 3. Toca la burbuja para abrir el panel: **Grabar**, resolución, fotogramas por segundo, calidad de video, audio interno, micrófono y calidad de audio. Con **Micrófono: Sí** se mezcla tu voz con el sonido del teléfono (por defecto está apagado).
 4. Al grabar, Android pide confirmar la captura de pantalla (lo hace en cada grabación).
@@ -34,9 +34,9 @@ Grabador de pantalla con audio interno para Android 10 o superior. Sin librería
 
 Grabador de pantalla + audio del sistema (y micrófono opcional) para Windows 10/11 de 64 bits. Vive en la bandeja del sistema, usa el codificador H.264 por hardware de Windows (Quick Sync, NVENC o AMD si existen) y no consume nada cuando está inactivo.
 
-1. En **Actions**, abre la última ejecución de **Build Windows** y descarga **Vortice-Windows**.
+1. En **Actions**, abre la última ejecución de **Build Windows** y descarga **Nebula-Windows**.
 2. Descomprime. Si la app no abre, instala primero `vc_redist.x64.exe` (incluido) y reinicia.
-3. Abre `Vortice.exe`. Atajo global: **Ctrl + Alt + R** para grabar y detener. También hay una burbuja flotante (se puede ocultar en Ajustes).
+3. Abre `Nebula.exe`. Atajo global: **Ctrl + Alt + R** para grabar y detener. También hay una burbuja flotante (se puede ocultar en Ajustes).
 4. Los videos se guardan en `Videos\Vortice`. Ajustes en `%AppData%\Vortice\config.ini`.
 
 Para gastar poca CPU: 720p, 24 o 30 fps y 2 a 3 Mbps.
@@ -57,13 +57,13 @@ Notas: la imagen va como MJPEG (compatible con cualquier navegador). Sin especta
 
 ### Grabar lo que se recibe
 
-En la página del visor hay un botón **Grabar aquí**. Graba lo que ves (con el audio, si lo activaste) y al detener descarga un archivo `.webm` en el dispositivo que recibe. Mantén esa pestaña abierta y visible mientras graba. Los archivos largos ocupan memoria: para grabaciones largas es mejor grabar directamente con Vórtice en el dispositivo que transmite.
+En la página del visor hay un botón **Grabar aquí**. Graba lo que ves (con el audio, si lo activaste) y al detener descarga un archivo `.webm` en el dispositivo que recibe. Mantén esa pestaña abierta y visible mientras graba. Los archivos largos ocupan memoria: para grabaciones largas es mejor grabar directamente con Nébula en el dispositivo que transmite.
 
 ## Transmitir en vivo a YouTube (Android)
 
 1. En YouTube Studio: **Crear → Transmitir en vivo → Transmisión** y copia la **clave de transmisión**
    (la primera vez, YouTube puede tardar hasta 24 h en activar los directos del canal).
-2. Abre Vórtice, pega la clave en el campo «Clave de transmisión».
+2. Abre Nébula, pega la clave en el campo «Clave de transmisión».
 3. En la burbuja toca **◉ En vivo en YouTube**. Usa los ajustes de grabación (720p, 30 fps, 3 Mbps por defecto).
 4. Para terminar, toca **■ Terminar directo** o «Detener» en la notificación.
 

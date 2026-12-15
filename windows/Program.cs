@@ -14,7 +14,7 @@ namespace Vortice
             {
                 if (!created)
                 {
-                    MessageBox.Show("Vórtice ya está en ejecución. Busca su icono junto al reloj.", "Vórtice");
+                    MessageBox.Show("Nébula ya está en ejecución. Busca su icono junto al reloj.", "Nébula");
                     return;
                 }
                 Application.EnableVisualStyles();

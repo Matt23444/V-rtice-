@@ -16,7 +16,7 @@ class QuickTileService : TileService() {
         val t = qsTile ?: return
         val on = RecordService.recording || RecordService.counting
         t.state = if (on) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
-        t.label = "Vórtice"
+        t.label = "Nébula"
         if (Build.VERSION.SDK_INT >= 29) {
             t.subtitle = when {
                 RecordService.counting -> "Empezando…"

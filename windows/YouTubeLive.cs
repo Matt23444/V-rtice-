@@ -33,7 +33,7 @@ namespace Vortice
             if (Running) return;
             string key = _cfg.YtKey;
             if (key.Length == 0) { Say("Primero pega tu clave de transmisión de YouTube."); return; }
-            if (!Ffmpeg.Available) { Say("Falta ffmpeg.exe junto a Vortice.exe."); return; }
+            if (!Ffmpeg.Available) { Say("Falta ffmpeg.exe junto a Nebula.exe."); return; }
             foreach (char c in key)
                 if (char.IsWhiteSpace(c) || c == '"') { Say("La clave tiene espacios o comillas: cópiala de nuevo."); return; }
             try

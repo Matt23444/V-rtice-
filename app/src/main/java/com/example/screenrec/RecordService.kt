@@ -248,7 +248,7 @@ class RecordService : Service() {
 
         val urls = Cfg.ytUrls(this)
         if (urls.isEmpty()) {
-            Toast.makeText(this, "Falta la clave de YouTube: pégala en la app Vórtice", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, "Falta la clave de YouTube: pégala en la app Nébula", Toast.LENGTH_LONG).show()
             stopRecording()
             return
         }
