@@ -65,6 +65,8 @@ class SettingsScreen(private val a: MainActivity) : Screen {
             row("Opacidad", { "${Cfg.opacity(a)} %" }) { Cfg.cycle(a, "opacity", Cfg.OPACITY.size, 0) }
         }
         group("Transmisión por Wi-Fi") {
+            row("Modo", { if (CfgStream.h264(a)) "H.264 ligero" else "Compatible" }) { CfgStream.toggleH264(a) }
+            row("Calidad adaptable", { onOff(CfgStream.adaptive(a)) }) { CfgStream.toggleAdaptive(a) }
             row("Resolución", { "${Cfg.streamRes(a)}p" }) { Cfg.cycle(a, "sres", Cfg.STREAM_RES.size, Cfg.DEF_SRES) }
             row("Fotogramas por segundo", { "${Cfg.streamFps(a)}" }) {
                 Cfg.cycle(a, "sfps", Cfg.STREAM_FPS.size, Cfg.DEF_SFPS)

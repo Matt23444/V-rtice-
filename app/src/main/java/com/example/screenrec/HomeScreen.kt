@@ -38,6 +38,12 @@ class HomeScreen(private val a: MainActivity) : Screen {
             Toast.makeText(a, "Primero pega tu clave de YouTube en Ajustes", Toast.LENGTH_LONG).show()
         } else a.capture("live")
     }
+    private val qr = android.widget.ImageView(a).apply {
+        contentDescription = "Código QR del enlace"
+        adjustViewBounds = true
+        maxHeight = Ui.dp(a, 200)
+    }
+    private var qrUrl: String? = null
     private val bubble = Ui.primary(a, "") { onBubble() }
 
     override val view: View = ScrollView(a).apply {
@@ -53,7 +59,7 @@ class HomeScreen(private val a: MainActivity) : Screen {
 
         col.addView(section("Grabación", rec, pause, shot))
         col.addView(Ui.space(a, 12))
-        col.addView(section("Transmitir", net, copy, yt))
+        col.addView(section("Transmitir", net, qr, copy, yt))
         col.addView(Ui.space(a, 12))
         col.addView(section("Burbuja flotante", bubble))
         addView(col)
@@ -118,6 +124,12 @@ class HomeScreen(private val a: MainActivity) : Screen {
         pause.visibility = if (recording) View.VISIBLE else View.GONE
         net.text = if (StreamService.streaming) "Dejar de transmitir" else "Transmitir por Wi-Fi"
         copy.visibility = if (StreamService.streaming && StreamService.url != null) View.VISIBLE else View.GONE
+        val link = if (StreamService.streaming) StreamService.url else null
+        qr.visibility = if (link != null) View.VISIBLE else View.GONE
+        if (link != qrUrl) {
+            qrUrl = link
+            if (link != null) qr.setImageBitmap(QrCode.bitmap(link, Ui.dp(a, 200)))
+        }
         yt.text = if (live) "Terminar directo" else "En vivo en YouTube"
         bubble.text = if (OverlayService.running) "Apagar burbuja" else "Encender burbuja"
         state.text = when {

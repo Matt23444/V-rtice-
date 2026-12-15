@@ -29,6 +29,10 @@ class StreamServer(
     private val hasAudio: Boolean,
     private val sampleRate: Int,
     private val channels: Int,
+    private val hub: LiveHub? = null,
+    private val width: Int = 0,
+    private val height: Int = 0,
+    private val fps: Int = 0,
 ) {
     private class Frame(val seq: Long, val ts: Long, val data: ByteArray)
 
@@ -43,6 +47,8 @@ class StreamServer(
 
     @Volatile private var running = false
     val videoClients = AtomicInteger(0)
+    /** Se llama al entrar o salir alguien del modo MJPEG. */
+    @Volatile var onMjpeg: (() -> Unit)? = null
     var port = 0
         private set
 
@@ -135,7 +141,8 @@ class StreamServer(
             }
             when (path) {
                 "/" -> respond(sock, 200, "text/html; charset=utf-8", viewerHtml)
-                "/info" -> respond(sock, 200, "application/json", "{\"audio\":$hasAudio}")
+                "/info" -> respond(sock, 200, "application/json", info())
+                "/live" -> if (hub != null) serveLive(sock, hub) else respond(sock, 404, "text/plain", "No disponible")
                 "/video" -> serveVideo(sock, (query["delay"]?.toIntOrNull() ?: 0).coerceIn(0, 3500))
                 "/audio" -> if (hasAudio) serveAudio(sock) else respond(sock, 404, "text/plain", "Sin audio")
                 else -> respond(sock, 404, "text/plain", "No encontrado")
@@ -180,6 +187,7 @@ class StreamServer(
         )
         out.flush()
         videoClients.incrementAndGet()
+        onMjpeg?.invoke()
         try {
             var last = -1L
             while (running && !sock.isClosed) {
@@ -193,6 +201,37 @@ class StreamServer(
             }
         } finally {
             videoClients.decrementAndGet()
+            onMjpeg?.invoke()
+        }
+    }
+
+    private fun info(): String {
+        val h = hub
+        val codecs = h?.codecs() ?: ""
+        val mode = if (h != null) "h264" else "mjpeg"
+        return "{\"audio\":$hasAudio,\"mode\":\"$mode\",\"w\":$width,\"h\":$height,\"fps\":$fps,\"codecs\":\"$codecs\",\"v\":2}"
+    }
+
+    /** MP4 fragmentado sin fin: primero el segmento de inicio y luego lo que vaya saliendo. */
+    private fun serveLive(sock: Socket, h: LiveHub) {
+        val init = h.init() ?: return respond(sock, 503, "text/plain", "Preparando")
+        val out = BufferedOutputStream(sock.getOutputStream(), 64 * 1024)
+        out.write(
+            ("HTTP/1.1 200 OK\r\nContent-Type: video/mp4\r\nCache-Control: no-cache, no-store\r\n" +
+                "Connection: close\r\n\r\n").toByteArray(Charsets.ISO_8859_1)
+        )
+        out.write(init)
+        out.flush()
+        val c = h.add()
+        try {
+            while (running && !sock.isClosed) {
+                val first = c.queue.poll(500, TimeUnit.MILLISECONDS) ?: continue
+                out.write(first)
+                while (true) out.write(c.queue.poll() ?: break)
+                out.flush()
+            }
+        } finally {
+            h.remove(c)
         }
     }
 

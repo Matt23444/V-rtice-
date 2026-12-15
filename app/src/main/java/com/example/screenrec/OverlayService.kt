@@ -421,6 +421,12 @@ class OverlayService : Service() {
      * Aquí se puede insertar una vista (p. ej. el código QR) con container.addView(...).
      */
     private fun onStreamPanel(container: LinearLayout) {
+        val u = StreamService.url ?: return
+        val side = Ui.dp(this, 150)
+        container.addView(android.widget.ImageView(this).apply {
+            setImageBitmap(QrCode.bitmap(u, side))
+            contentDescription = "Código QR del enlace"
+        }, LinearLayout.LayoutParams(side, side).apply { gravity = android.view.Gravity.CENTER_HORIZONTAL })
     }
 
     private fun onRecClick() {

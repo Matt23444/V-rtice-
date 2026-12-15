@@ -59,6 +59,16 @@ class StreamService : Service() {
     private var audioThread: Thread? = null
     @Volatile private var audioRun = false
     private var stopping = false
+    private var live: LiveEncoder? = null
+    private var currentSurface: android.view.Surface? = null
+    private val adaptTick = object : Runnable {
+        override fun run() {
+            val l = live ?: return
+            val drops = l.hub.takeDrops()
+            if (CfgStream.adaptive(this@StreamService) && l.hub.count() > 0) l.adapt(drops)
+            main.postDelayed(this, 3000)
+        }
+    }
 
     private var frameBmp: Bitmap? = null
     private val baos = ByteArrayOutputStream(96 * 1024)
@@ -83,6 +93,7 @@ class StreamService : Service() {
 
     private fun startStreaming(intent: Intent) {
         if (streaming) return
+        stopping = false
         foreground(null)
         try {
             val code = intent.getIntExtra(RecordService.EXTRA_CODE, 0)
@@ -112,11 +123,32 @@ class StreamService : Service() {
 
             val audioGranted = checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) ==
                 PackageManager.PERMISSION_GRANTED
-            val aRec = if (Cfg.streamAudioOn(this) && audioGranted) buildAudio(proj) else null
+            val wantAudio = Cfg.streamAudioOn(this) && audioGranted
+            val probe = if (wantAudio) buildAudio(proj) else null
+            val hasAudio = probe != null
+            probe?.release()
+
+            // H.264 ligero; si este teléfono no puede, queda el modo compatible.
+            val hub = if (CfgStream.h264(this)) LiveHub() else null
+            var encoder: LiveEncoder? = null
+            if (hub != null) {
+                val fps = Cfg.streamFps(this)
+                encoder = try {
+                    LiveEncoder(
+                        hub, outW, outH, fps, CfgStream.bitrate(this, outW, outH, fps),
+                        if (hasAudio) SAMPLE_RATE else 0
+                    ) { projection?.let { buildAudio(it) } }.also { it.start() }
+                } catch (ex: Exception) {
+                    null
+                }
+            }
+            live = encoder
 
             val html = assets.open("viewer.html").use { it.readBytes().toString(Charsets.UTF_8) }
             val key = Net.randomKey()
-            val srv = StreamServer(html, key, aRec != null, SAMPLE_RATE, 2)
+            val srv = StreamServer(
+                html, key, hasAudio, SAMPLE_RATE, 2, if (encoder != null) hub else null, outW, outH, Cfg.streamFps(this)
+            )
             val port = srv.start()
             server = srv
             val u = "http://${ips[0]}:$port/?k=$key"
@@ -130,10 +162,16 @@ class StreamService : Service() {
             r.setOnImageAvailableListener({ rd -> onImage(rd) }, handler)
             display = proj.createVirtualDisplay(
                 "VorticeStream", outW, outH, dm.densityDpi,
-                DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR, r.surface, null, handler
+                DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR, null, null, handler
             )
-
-            if (aRec != null) startAudio(aRec, srv)
+            // Solo se captura mientras alguien está mirando.
+            val refresh = Runnable { updateSurface() }
+            hub?.onClients = Runnable { main.post(refresh) }
+            srv.onMjpeg = {
+                main.post(refresh)
+                if (srv.videoClients.get() > 0) startMjpegAudio(srv, hasAudio)
+            }
+            if (encoder != null) main.postDelayed(adaptTick, 3000)
 
             setState(true)
             foreground(u)
@@ -142,6 +180,33 @@ class StreamService : Service() {
             Toast.makeText(this, "No se pudo transmitir: ${e.message}", Toast.LENGTH_LONG).show()
             stopping = false
             stopStreaming()
+        }
+    }
+
+    private fun updateSurface() {
+        val d = display ?: return
+        val l = live
+        val h264 = l != null && l.hub.count() > 0
+        val mjpeg = (server?.videoClients?.get() ?: 0) > 0
+        l?.setActive(h264)
+        val next = when {
+            h264 -> l!!.surface
+            mjpeg -> reader?.surface
+            else -> null
+        }
+        if (next !== currentSurface) {
+            currentSurface = next
+            d.setSurface(next)
+        }
+    }
+
+    /** El audio WAV del modo compatible solo arranca si alguien usa ese modo. */
+    private fun startMjpegAudio(srv: StreamServer, hasAudio: Boolean) {
+        main.post {
+            if (!hasAudio || audioRun) return@post
+            val p = projection ?: return@post
+            val rec = buildAudio(p) ?: return@post
+            startAudio(rec, srv)
         }
     }
 
@@ -176,7 +241,21 @@ class StreamService : Service() {
         }
     }
 
-    private fun buildAudio(proj: MediaProjection): AudioRecord? = try {
+    private fun buildAudio(proj: MediaProjection): AudioRecord? =
+        if (Build.VERSION.SDK_INT >= 29) buildInternal(proj) else buildMic()
+
+    private fun buildMic(): AudioRecord? = try {
+        val rec = AudioRecord(
+            android.media.MediaRecorder.AudioSource.MIC, SAMPLE_RATE, AudioFormat.CHANNEL_IN_STEREO,
+            AudioFormat.ENCODING_PCM_16BIT,
+            maxOf(AudioRecord.getMinBufferSize(SAMPLE_RATE, AudioFormat.CHANNEL_IN_STEREO, AudioFormat.ENCODING_PCM_16BIT), 4096) * 4
+        )
+        if (rec.state == AudioRecord.STATE_INITIALIZED) rec else { rec.release(); null }
+    } catch (ex: Exception) {
+        null
+    }
+
+    private fun buildInternal(proj: MediaProjection): AudioRecord? = try {
         val cfg = AudioPlaybackCaptureConfiguration.Builder(proj)
             .addMatchingUsage(AudioAttributes.USAGE_MEDIA)
             .addMatchingUsage(AudioAttributes.USAGE_GAME)
@@ -242,6 +321,10 @@ class StreamService : Service() {
         if (stopping) return
         stopping = true
         audioRun = false
+        main.removeCallbacks(adaptTick)
+        live?.stop()
+        live = null
+        currentSurface = null
         try { audioThread?.join(1000) } catch (ex: Exception) {}
         try { audioRec?.release() } catch (ex: Exception) {}
         audioRec = null
@@ -289,7 +372,11 @@ class StreamService : Service() {
             .setOngoing(true)
             .addAction(action)
             .build()
-        startForeground(NOTIF_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION)
+        if (Build.VERSION.SDK_INT >= 29) {
+            startForeground(NOTIF_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION)
+        } else {
+            startForeground(NOTIF_ID, n)
+        }
     }
 
     private fun align16(v: Float): Int = maxOf(16, ((v + 8f) / 16f).toInt() * 16)
