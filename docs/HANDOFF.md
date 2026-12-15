@@ -14,8 +14,8 @@ Español neutro (sin modismos argentinos). Motorola g04s Android 14, netbook Win
 - Contrato técnico completo: docs/V2.md
 
 ## Estado
-- HECHO e integrado en v2: base, REC, UI y STREAM (H.264 fMP4 + MSE, QR, adaptativo). CI verde; sin probar en dispositivo.
-- PENDIENTE: WIN (paridad Windows + YouTube con ffmpeg + QR + tema).
-- Luego: integrar ramas en v2, insertar QR en el panel (onStreamPanel), copiar viewer.html a windows/, CI verde, dar enlaces de descarga.
+- HECHO e integrado en v2: base, REC, UI, STREAM y WIN. CI verde en Android y Windows; falta probar en el teléfono y la netbook.
+- PENDIENTE: pruebas reales del usuario y corregir lo que falle. Windows: el directo de YouTube no mezcla el micrófono.
+- El visor usa MSE en modo «segments» (no «sequence» como dice V2.md), para mantener el audio sincronizado.
 - Hacer las áreas de una en una (en paralelo se agota el límite de uso).
 - Commits: terminar con "Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>".
