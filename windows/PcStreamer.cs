@@ -13,8 +13,6 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Threading;
 using System.Windows.Forms;
-using NAudio.CoreAudioApi;
-using NAudio.Wave;
 
 namespace Vortice
 {
@@ -29,10 +27,12 @@ namespace Vortice
         private StreamServer _server;
         private Thread _capThread;
         private volatile bool _run;
-        private WasapiLoopbackCapture _loop;
-        private System.Threading.Timer _silenceTimer;
-        private long _lastAudioTicks;
-        private int _srcRate, _srcChannels, _srcBits;
+        private LoopbackPcm _audio;
+        private LiveHub _hub;
+        private volatile Ffmpeg _ff;
+        private System.Threading.Timer _supervisor;
+        private Stopwatch _wanted;
+        private readonly object _ffLock = new object();
 
         public bool Running { get; private set; }
         public string Url { get; private set; }
@@ -61,10 +61,18 @@ namespace Vortice
                 var ips = LocalIps();
                 if (ips.Count == 0) throw new InvalidOperationException("Conéctate a una red Wi-Fi o a una red local");
 
-                bool audio = _cfg.StreamAudio && StartAudioCapture();
+                _audio = _cfg.StreamAudio ? LoopbackPcm.Start(OnAudio) : null;
+                bool audio = _audio != null;
                 string key = RandomKey();
                 string html = ReadViewer();
-                _server = new StreamServer(html, key, audio, audio ? _srcRate : 44100, 2);
+                _server = new StreamServer(html, key, audio, audio ? _audio.Rate : 44100, 2);
+                _hub = _cfg.H264 && Ffmpeg.Available ? new LiveHub() : null;
+                var size = FfmpegArgs.Scaled(_cfg.StreamRes);
+                _server.Hub = _hub;
+                _server.Width = size.Width;
+                _server.Height = size.Height;
+                _server.Fps = _cfg.StreamFps;
+                _server.LiveWanted = Want;
                 int port = _server.Start();
 
                 AllUrls = ips.Select(ip => "http://" + ip + ":" + port + "/?k=" + key).ToList();
@@ -74,6 +82,11 @@ namespace Vortice
                 Running = true;
                 _capThread = new Thread(CaptureLoop) { IsBackground = true, Name = "pc-capture", Priority = ThreadPriority.BelowNormal };
                 _capThread.Start();
+                if (_hub != null)
+                {
+                    _wanted = Stopwatch.StartNew();
+                    _supervisor = new System.Threading.Timer(_ => Supervise(), null, 0, 1000);
+                }
 
                 Raise();
                 Say("Transmitiendo. Usa «Copiar enlace» para abrirlo en el otro dispositivo.");
@@ -101,12 +114,14 @@ namespace Vortice
         private void CleanUp()
         {
             _run = false;
+            try { if (_supervisor != null) _supervisor.Dispose(); } catch (Exception) { }
+            _supervisor = null;
+            lock (_ffLock) { if (_ff != null) _ff.Stop(); _ff = null; }
+            _hub = null;
             try { if (_capThread != null) _capThread.Join(1500); } catch (Exception) { }
             _capThread = null;
-            try { if (_silenceTimer != null) _silenceTimer.Dispose(); } catch (Exception) { }
-            _silenceTimer = null;
-            try { if (_loop != null) { _loop.StopRecording(); _loop.Dispose(); } } catch (Exception) { }
-            _loop = null;
+            if (_audio != null) _audio.Dispose();
+            _audio = null;
             try { if (_server != null) _server.Stop(); } catch (Exception) { }
             _server = null;
         }
@@ -177,74 +192,59 @@ namespace Vortice
             }
         }
 
-        // ---------------------------------------------------------------- audio
+        // ---------------------------------------------------------------- H.264
 
-        private bool StartAudioCapture()
+        /// <summary>Arranca ffmpeg cuando hace falta y lo apaga a los 10 s sin espectadores.</summary>
+        private void Supervise()
+        {
+            var hub = _hub;
+            if (hub == null) return;
+            lock (_ffLock)
+            {
+                if (!_run) return;
+                if (hub.Count > 0) _wanted = Stopwatch.StartNew();
+                bool need = _wanted.ElapsedMilliseconds < 10000;
+                if (need && (_ff == null || !_ff.Running)) StartEncoder(hub);
+                else if (!need && _ff != null) { _ff.Stop(); _ff = null; hub.Reset(); }
+            }
+        }
+
+        private void Want()
+        {
+            lock (_ffLock) { _wanted = Stopwatch.StartNew(); }
+            Supervise();
+        }
+
+        private void StartEncoder(LiveHub hub)
         {
             try
             {
-                _loop = new WasapiLoopbackCapture();
-                _srcRate = _loop.WaveFormat.SampleRate;
-                _srcChannels = _loop.WaveFormat.Channels;
-                _srcBits = _loop.WaveFormat.BitsPerSample;
-                if (_srcBits != 32 && _srcBits != 16) { _loop.Dispose(); _loop = null; return false; }
-
-                _loop.DataAvailable += OnAudio;
-                _lastAudioTicks = Stopwatch.GetTimestamp();
-                _loop.StartRecording();
-
-                // Windows no entrega datos cuando no suena nada: se rellena con silencio
-                // para que el audio del navegador no se corte ni se retrase.
-                _silenceTimer = new System.Threading.Timer(_ =>
-                {
-                    var srv = _server;
-                    if (srv == null) return;
-                    double idleMs = (Stopwatch.GetTimestamp() - Interlocked.Read(ref _lastAudioTicks)) * 1000.0 / Stopwatch.Frequency;
-                    if (idleMs > 250) srv.PushAudio(new byte[_srcRate / 10 * 4]);
-                }, null, 100, 100);
-                return true;
+                if (_ff != null) _ff.Stop();
+                hub.Reset();
+                int fps = _cfg.StreamFps;
+                var size = FfmpegArgs.Scaled(_cfg.StreamRes);
+                double bpp = _cfg.StreamQuality >= 85 ? 0.24 : _cfg.StreamQuality >= 70 ? 0.16 : _cfg.StreamQuality >= 55 ? 0.11 : 0.07;
+                int kbps = Math.Max(300, Math.Min(8000, (int)(size.Width * size.Height * fps * bpp / 1000)));
+                string args = FfmpegArgs.Screen_(fps) + (_audio != null ? FfmpegArgs.AudioPipe(_audio.Rate) : "") +
+                    FfmpegArgs.Scale(size) + Ffmpeg.VideoCodec(Ffmpeg.Encoder, kbps, fps * 2) +
+                    (_audio != null ? " -c:a aac -b:a 96k -ar 44100 -af aresample=async=1000" : "") +
+                    " -muxdelay 0 -flush_packets 1 -movflags +empty_moov+default_base_moof+frag_every_frame -f mp4 pipe:1";
+                var ff = new Ffmpeg();
+                ff.Start(Ffmpeg.Path, args, _audio != null, o => Mp4Splitter.Run(o, hub), null);
+                _ff = ff;
             }
-            catch (Exception)
+            catch (Exception ex)
             {
-                try { if (_loop != null) _loop.Dispose(); } catch (Exception) { }
-                _loop = null;
-                return false;
+                Post(() => Say("No se pudo codificar: " + ex.Message));
             }
         }
 
-        private void OnAudio(object sender, WaveInEventArgs e)
+        private void OnAudio(byte[] pcm)
         {
             var srv = _server;
-            if (srv == null || e.BytesRecorded <= 0) return;
-            Interlocked.Exchange(ref _lastAudioTicks, Stopwatch.GetTimestamp());
-
-            int bytesPerSample = _srcBits / 8;
-            int frameBytes = bytesPerSample * _srcChannels;
-            int frames = e.BytesRecorded / frameBytes;
-            var outBuf = new byte[frames * 4];   // estéreo de 16 bits
-            for (int f = 0; f < frames; f++)
-            {
-                int o = f * frameBytes;
-                short l = ReadSample(e.Buffer, o);
-                short r = _srcChannels > 1 ? ReadSample(e.Buffer, o + bytesPerSample) : l;
-                int d = f * 4;
-                outBuf[d] = (byte)(l & 0xFF);
-                outBuf[d + 1] = (byte)((l >> 8) & 0xFF);
-                outBuf[d + 2] = (byte)(r & 0xFF);
-                outBuf[d + 3] = (byte)((r >> 8) & 0xFF);
-            }
-            srv.PushAudio(outBuf);
-        }
-
-        private short ReadSample(byte[] b, int offset)
-        {
-            if (_srcBits == 32)
-            {
-                float v = BitConverter.ToSingle(b, offset);
-                if (v > 1f) v = 1f; else if (v < -1f) v = -1f;
-                return (short)(v * 32767f);
-            }
-            return BitConverter.ToInt16(b, offset);
+            if (srv != null) srv.PushAudio(pcm);
+            var ff = _ff;
+            if (ff != null) ff.PushAudio(pcm);
         }
 
         // ---------------------------------------------------------------- red

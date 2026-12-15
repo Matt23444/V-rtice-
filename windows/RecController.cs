@@ -15,7 +15,12 @@ namespace Vortice
         private Recorder _rec;
 
         public bool Recording { get; private set; }
-        public DateTime StartedAt { get; private set; }
+        public bool Paused { get; private set; }
+        private readonly System.Diagnostics.Stopwatch _clock = new System.Diagnostics.Stopwatch();
+        private readonly System.Windows.Forms.Timer _limit = new System.Windows.Forms.Timer { Interval = 500 };
+        private Countdown _countdown;
+        /// <summary>Tiempo grabado, sin contar las pausas.</summary>
+        public TimeSpan Elapsed { get { return _clock.Elapsed; } }
         public string LastFile { get; private set; }
 
         public event Action StateChanged;
@@ -25,11 +30,34 @@ namespace Vortice
         {
             _cfg = cfg;
             _ui = SynchronizationContext.Current;
+            _limit.Tick += (s, e) =>
+            {
+                if (!Recording) { _limit.Stop(); _clock.Stop(); }
+                else if (_cfg.AutoStopMin > 0 && _clock.Elapsed.TotalMinutes >= _cfg.AutoStopMin) { _limit.Stop(); Stop(); }
+            };
         }
 
         public void Toggle()
         {
-            if (Recording) Stop(); else Start();
+            if (_countdown != null) { _countdown.Close(); _countdown = null; return; }
+            if (Recording) { Stop(); return; }
+            if (_cfg.Countdown <= 0) { Start(); return; }
+            _countdown = new Countdown(_cfg.Countdown, () => { _countdown = null; Start(); });
+            _countdown.FormClosed += (s, e) => { if (_countdown == s) _countdown = null; };
+            _countdown.Show();
+        }
+
+        public void TogglePause()
+        {
+            if (!Recording || _rec == null) return;
+            try
+            {
+                if (Paused) { _rec.Resume(); _clock.Start(); }
+                else { _rec.Pause(); _clock.Stop(); }
+                Paused = !Paused;
+                Raise();
+            }
+            catch (Exception ex) { Say("No se pudo pausar: " + ex.Message); }
         }
 
         private void Raise() { var h = StateChanged; if (h != null) h(); }
@@ -126,7 +154,9 @@ namespace Vortice
                 });
 
                 Recording = true;
-                StartedAt = DateTime.Now;
+                Paused = false;
+                _clock.Restart();
+                _limit.Start();
                 _rec.Record(path);
                 Raise();
             }

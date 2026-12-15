@@ -20,6 +20,8 @@
   <ItemGroup>
     <PackageReference Include="ScreenRecorderLib" Version="7.0.1" />
     <PackageReference Include="NAudio" Version="2.2.1" />
+    <PackageReference Include="QRCoder" Version="1.6.0" />
+    <Reference Include="System.Security" />
   </ItemGroup>
   <ItemGroup>
     <EmbeddedResource Include="viewer.html" />

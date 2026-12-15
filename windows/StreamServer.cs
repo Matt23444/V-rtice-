@@ -36,6 +36,11 @@ namespace Vortice
         private int _videoClients;
 
         public int Port { get; private set; }
+        /// <summary>Flujo H.264; null = solo MJPEG.</summary>
+        public LiveHub Hub;
+        public int Width, Height, Fps;
+        /// <summary>Alguien pidió /live: hay que tener el codificador en marcha.</summary>
+        public Action LiveWanted;
         public int VideoClients { get { return Volatile.Read(ref _videoClients); } }
 
         public StreamServer(string html, string key, bool hasAudio, int sampleRate, int channels)
@@ -156,7 +161,10 @@ namespace Vortice
                 switch (path)
                 {
                     case "/": Respond(stream, 200, "text/html; charset=utf-8", _html); break;
-                    case "/info": Respond(stream, 200, "application/json", "{\"audio\":" + (_hasAudio ? "true" : "false") + "}"); break;
+                    case "/info": Respond(stream, 200, "application/json", Info()); break;
+                    case "/live":
+                        if (Hub != null) ServeLive(stream, c, Hub); else Respond(stream, 404, "text/plain", "No disponible");
+                        break;
                     case "/video":
                         int delay = 0;
                         string d;
@@ -175,6 +183,36 @@ namespace Vortice
                 try { c.Close(); } catch (Exception) { }
                 lock (_clients) { _clients.Remove(c); }
             }
+        }
+
+        private string Info()
+        {
+            string codecs = Hub != null ? Hub.Codecs : "";
+            return "{\"audio\":" + (_hasAudio ? "true" : "false") + ",\"mode\":\"" + (Hub != null ? "h264" : "mjpeg") +
+                   "\",\"w\":" + Width + ",\"h\":" + Height + ",\"fps\":" + Fps + ",\"codecs\":\"" + codecs + "\",\"v\":2}";
+        }
+
+        private void ServeLive(Stream stream, TcpClient c, LiveHub hub)
+        {
+            var want = LiveWanted;
+            if (want != null) want();
+            for (int i = 0; i < 160 && hub.Init == null && _running; i++) Thread.Sleep(50);
+            byte[] init = hub.Init;
+            if (init == null) { Respond(stream, 503, "text/plain", "Preparando"); return; }
+            WriteAscii(stream,
+                "HTTP/1.1 200 OK\r\nContent-Type: video/mp4\r\nCache-Control: no-cache, no-store\r\nConnection: close\r\n\r\n");
+            stream.Write(init, 0, init.Length);
+            var client = hub.Add();
+            try
+            {
+                while (_running && c.Connected)
+                {
+                    byte[] f;
+                    if (!client.Queue.TryTake(out f, 500)) continue;
+                    stream.Write(f, 0, f.Length);
+                }
+            }
+            finally { hub.Remove(client); }
         }
 
         private static Dictionary<string, string> ParseQuery(string q)

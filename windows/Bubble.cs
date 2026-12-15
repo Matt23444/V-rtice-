@@ -17,7 +17,7 @@ namespace Vortice
         /// <summary>true si Windows la excluye de la captura (Windows 10 2004 o superior).</summary>
         public bool ExcludedFromCapture { get; private set; }
 
-        public Bubble(RecController ctl, Action openSettings, Action exit)
+        public Bubble(RecController ctl, Action openSettings, Action exit, Action shot)
         {
             _ctl = ctl;
             FormBorderStyle = FormBorderStyle.None;
@@ -38,7 +38,10 @@ namespace Vortice
             }
 
             var menu = new ContextMenuStrip();
-            menu.Items.Add("Ajustes…", null, (s, e) => openSettings());
+            menu.Items.Add("Pausar / Continuar", null, (s, e) => ctl.TogglePause());
+            menu.Items.Add("Captura de pantalla", null, (s, e) => shot());
+            menu.Items.Add("Dibujar en pantalla", null, (s, e) => DrawOverlay.Toggle());
+            menu.Items.Add("Abrir Vórtice…", null, (s, e) => openSettings());
             menu.Items.Add("Salir", null, (s, e) => exit());
             ContextMenuStrip = menu;
         }

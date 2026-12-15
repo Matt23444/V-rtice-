@@ -1,6 +1,8 @@
 using System;
 using System.Globalization;
 using System.IO;
+using System.Security.Cryptography;
+using System.Text;
 
 namespace Vortice
 {
@@ -18,6 +20,10 @@ namespace Vortice
         public int StreamFps = 12;
         public int StreamQuality = 55;  // calidad JPEG
         public bool StreamAudio = true;
+        public bool H264 = true;        // transmisión ligera (necesita ffmpeg)
+        public int Countdown = 3;       // segundos; 0 = sin cuenta atrás
+        public int AutoStopMin = 0;     // 0 = sin parada automática
+        public string YtKey = "";       // se guarda cifrada para este usuario de Windows
         public string OutDir = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.MyVideos), "Vortice");
 
@@ -29,6 +35,20 @@ namespace Vortice
                     Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
                     "Vortice", "config.ini");
             }
+        }
+
+        private static string Protect(string s)
+        {
+            if (s.Length == 0) return "";
+            try { return Convert.ToBase64String(ProtectedData.Protect(Encoding.UTF8.GetBytes(s), null, DataProtectionScope.CurrentUser)); }
+            catch (Exception) { return ""; }
+        }
+
+        private static string Unprotect(string s)
+        {
+            if (s.Length == 0) return "";
+            try { return Encoding.UTF8.GetString(ProtectedData.Unprotect(Convert.FromBase64String(s), null, DataProtectionScope.CurrentUser)); }
+            catch (Exception) { return ""; }
         }
 
         public static Config Load()
@@ -57,6 +77,10 @@ namespace Vortice
                         case "StreamFps": if (int.TryParse(v, NumberStyles.Integer, CultureInfo.InvariantCulture, out n)) c.StreamFps = n; break;
                         case "StreamQuality": if (int.TryParse(v, NumberStyles.Integer, CultureInfo.InvariantCulture, out n)) c.StreamQuality = n; break;
                         case "StreamAudio": c.StreamAudio = v == "1"; break;
+                        case "H264": c.H264 = v == "1"; break;
+                        case "Countdown": if (int.TryParse(v, out n)) c.Countdown = n; break;
+                        case "AutoStopMin": if (int.TryParse(v, out n)) c.AutoStopMin = n; break;
+                        case "YtKey": c.YtKey = Unprotect(v); break;
                         case "OutDir": if (v.Length > 0) c.OutDir = v; break;
                     }
                 }
@@ -84,6 +108,10 @@ namespace Vortice
                     "StreamQuality=" + StreamQuality,
                     "StreamAudio=" + (StreamAudio ? "1" : "0"),
                     "OutDir=" + OutDir,
+                    "H264=" + (H264 ? "1" : "0"),
+                    "Countdown=" + Countdown,
+                    "AutoStopMin=" + AutoStopMin,
+                    "YtKey=" + Protect(YtKey),
                 });
             }
             catch (Exception) { }
