@@ -4,10 +4,13 @@ import android.content.Context
 
 /** Ajustes guardados. Cada opción se guarda como un índice dentro de su lista. */
 object Cfg {
-    val RES = intArrayOf(480, 720, 1080)                 // lado corto, en píxeles
+    /** Valor de «Nativa»: la resolución real de la pantalla (nunca se amplía). */
+    const val NATIVE = 100_000
+
+    val RES = intArrayOf(480, 720, 1080, 1440, NATIVE)   // lado corto, en píxeles
     val FPS = intArrayOf(24, 30, 60)
-    val VIDEO_KBPS = intArrayOf(1000, 2000, 3000, 5000, 8000)
-    val AUDIO_KBPS = intArrayOf(64, 96, 128, 192)
+    val VIDEO_KBPS = intArrayOf(1000, 2000, 3000, 5000, 8000, 12000, 16000, 24000)
+    val AUDIO_KBPS = intArrayOf(64, 96, 128, 192, 256, 320)
 
     // Valores por defecto pensados para un equipo modesto: 720p, 30 fps, 3 Mbps, AAC 96 kbps
     const val DEF_RES = 1
@@ -108,6 +111,7 @@ object Cfg {
     }
 
     fun resolution(c: Context) = RES[idx(c, "res", DEF_RES)]
+    fun resolutionName(c: Context) = resolution(c).let { if (it == NATIVE) "Nativa" else "${it}p" }
     fun fps(c: Context) = FPS[idx(c, "fps", DEF_FPS)]
     fun videoKbps(c: Context) = VIDEO_KBPS[idx(c, "video", DEF_VIDEO)]
     fun audioKbps(c: Context) = AUDIO_KBPS[idx(c, "audioq", DEF_AUDIO_Q)]

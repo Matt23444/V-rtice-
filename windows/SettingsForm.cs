@@ -127,9 +127,9 @@ namespace Vortice
             AddWide(t, _state);
             AddPair(t, Theme.Button("Captura", (s, e) => shot()), Theme.Button("Dibujar", (s, e) => DrawOverlay.Toggle()));
 
-            _res = AddCombo(t, "Resolución", new[] { "Nativa", "1080p", "720p", "480p" }, new[] { 0, 1080, 720, 480 }, _cfg.ShortSide);
+            _res = AddCombo(t, "Resolución", new[] { "Nativa", "1440p", "1080p", "720p", "480p" }, new[] { 0, 1440, 1080, 720, 480 }, _cfg.ShortSide);
             _fps = AddCombo(t, "Fotogramas por segundo", new[] { "15", "24", "30", "60" }, new[] { 15, 24, 30, 60 }, _cfg.Fps);
-            _vid = AddCombo(t, "Calidad de video", new[] { "1 Mbps", "2 Mbps", "3 Mbps", "5 Mbps", "8 Mbps" }, new[] { 1, 2, 3, 5, 8 }, _cfg.VideoMbps);
+            _vid = AddCombo(t, "Calidad de video", new[] { "1 Mbps", "2 Mbps", "3 Mbps", "5 Mbps", "8 Mbps", "12 Mbps", "16 Mbps", "24 Mbps" }, new[] { 1, 2, 3, 5, 8, 12, 16, 24 }, _cfg.VideoMbps);
             _sys = AddCheck(t, "Audio del sistema", _cfg.SysAudio);
             _mic = AddCheck(t, "Micrófono", _cfg.Mic);
             _aud = AddCombo(t, "Calidad de audio", new[] { "96 kbps", "128 kbps", "160 kbps", "192 kbps" }, new[] { 96, 128, 160, 192 }, _cfg.AudioKbps);

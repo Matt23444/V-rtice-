@@ -43,7 +43,7 @@ class SettingsScreen(private val a: MainActivity) : Screen {
         col.addView(Ui.space(a, 16))
 
         group("Video") {
-            row("Resolución", { "${Cfg.resolution(a)}p" }) { Cfg.cycle(a, "res", Cfg.RES.size, Cfg.DEF_RES) }
+            row("Resolución", { Cfg.resolutionName(a) }) { Cfg.cycle(a, "res", Cfg.RES.size, Cfg.DEF_RES) }
             row("Fotogramas por segundo", { "${Cfg.fps(a)}" }) { Cfg.cycle(a, "fps", Cfg.FPS.size, Cfg.DEF_FPS) }
             row("Calidad de video", { "${Cfg.videoKbps(a) / 1000} Mbps" }) {
                 Cfg.cycle(a, "video", Cfg.VIDEO_KBPS.size, Cfg.DEF_VIDEO)

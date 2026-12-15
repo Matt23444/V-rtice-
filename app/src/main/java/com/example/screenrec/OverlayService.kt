@@ -379,7 +379,7 @@ class OverlayService : Service() {
         // Calidad
         val q = section(panel, "Calidad")
         q.addView(Ui.label(this, "Grabación"))
-        setting(q, "Resolución", { "${Cfg.resolution(this)}p" }) { Cfg.cycle(this, "res", Cfg.RES.size, Cfg.DEF_RES) }
+        setting(q, "Resolución", { Cfg.resolutionName(this) }) { Cfg.cycle(this, "res", Cfg.RES.size, Cfg.DEF_RES) }
         setting(q, "Fotogramas", { "${Cfg.fps(this)} fps" }) { Cfg.cycle(this, "fps", Cfg.FPS.size, Cfg.DEF_FPS) }
         setting(q, "Video", { "${Cfg.videoKbps(this) / 1000} Mbps" }) { Cfg.cycle(this, "video", Cfg.VIDEO_KBPS.size, Cfg.DEF_VIDEO) }
         q.addView(Ui.space(this, 6))
