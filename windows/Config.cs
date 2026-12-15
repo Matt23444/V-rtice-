@@ -16,6 +16,7 @@ namespace Vortice
         public bool SysAudio = true;
         public bool Mic = false;
         public bool Bubble = true;
+        public int BubbleOpacity = 100;   // porcentaje, 20..100
         public int StreamRes = 480;     // lado corto de la transmisión
         public int StreamFps = 12;
         public int StreamQuality = 55;  // calidad JPEG
@@ -73,6 +74,7 @@ namespace Vortice
                         case "SysAudio": c.SysAudio = v == "1"; break;
                         case "Mic": c.Mic = v == "1"; break;
                         case "Bubble": c.Bubble = v == "1"; break;
+                        case "BubbleOpacity": if (int.TryParse(v, out n)) c.BubbleOpacity = Math.Max(20, Math.Min(100, n)); break;
                         case "StreamRes": if (int.TryParse(v, NumberStyles.Integer, CultureInfo.InvariantCulture, out n)) c.StreamRes = n; break;
                         case "StreamFps": if (int.TryParse(v, NumberStyles.Integer, CultureInfo.InvariantCulture, out n)) c.StreamFps = n; break;
                         case "StreamQuality": if (int.TryParse(v, NumberStyles.Integer, CultureInfo.InvariantCulture, out n)) c.StreamQuality = n; break;
@@ -103,6 +105,7 @@ namespace Vortice
                     "SysAudio=" + (SysAudio ? "1" : "0"),
                     "Mic=" + (Mic ? "1" : "0"),
                     "Bubble=" + (Bubble ? "1" : "0"),
+                    "BubbleOpacity=" + BubbleOpacity,
                     "StreamRes=" + StreamRes,
                     "StreamFps=" + StreamFps,
                     "StreamQuality=" + StreamQuality,

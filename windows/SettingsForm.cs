@@ -27,7 +27,8 @@ namespace Vortice
         private ComboBox _res, _fps, _vid, _aud, _count, _stop;
         private CheckBox _sys, _mic, _bubble;
         private Button _rec, _pause;
-        private Label _state;
+        private Label _state, _opLabel;
+        private TrackBar _opacity;
 
         // Transmitir
         private ComboBox _sres, _sfps, _sq;
@@ -135,6 +136,17 @@ namespace Vortice
             _count = AddCombo(t, "Cuenta atrás", new[] { "Apagada", "3 s", "5 s" }, new[] { 0, 3, 5 }, _cfg.Countdown);
             _stop = AddCombo(t, "Parada automática", new[] { "Apagada", "1 min", "5 min", "10 min", "30 min", "60 min" }, new[] { 0, 1, 5, 10, 30, 60 }, _cfg.AutoStopMin);
             _bubble = AddCheck(t, "Mostrar burbuja flotante", _cfg.Bubble);
+            _opLabel = new Label { AutoSize = true, Text = "Opacidad de la burbuja: " + _cfg.BubbleOpacity + " %" };
+            AddWide(t, _opLabel);
+            _opacity = new TrackBar { Minimum = 20, Maximum = 100, TickFrequency = 10, Dock = DockStyle.Fill, Value = _cfg.BubbleOpacity };
+            _opacity.ValueChanged += (s, e) =>
+            {
+                _cfg.BubbleOpacity = _opacity.Value;
+                _opLabel.Text = "Opacidad de la burbuja: " + _opacity.Value + " %";
+                _cfg.Save();
+                _applyBubble();
+            };
+            AddWide(t, _opacity);
             AddWide(t, Note("Atajo: Ctrl + Alt + R para grabar o detener."));
             return t;
         }

@@ -78,6 +78,7 @@ namespace Vortice
             {
                 if (_bubble == null)
                     _bubble = new Bubble(_ctl, ShowSettings, ExitApp, TakeShot);
+                _bubble.SetOpacity(_cfg.BubbleOpacity);
                 if (!(_ctl.Recording && !_bubble.ExcludedFromCapture)) _bubble.Show();
             }
             else if (_bubble != null)

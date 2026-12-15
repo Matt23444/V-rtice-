@@ -46,6 +46,15 @@ namespace Vortice
             ContextMenuStrip = menu;
         }
 
+        /// <summary>Opacidad en porcentaje. Vuelve a pedir que no salga en la grabación.</summary>
+        public void SetOpacity(int percent)
+        {
+            Opacity = Math.Max(20, Math.Min(100, percent)) / 100.0;
+            if (!IsHandleCreated) return;
+            try { ExcludedFromCapture = Native.SetWindowDisplayAffinity(Handle, Native.WDA_EXCLUDEFROMCAPTURE); }
+            catch (Exception) { ExcludedFromCapture = false; }
+        }
+
         protected override bool ShowWithoutActivation { get { return true; } }
 
         protected override CreateParams CreateParams

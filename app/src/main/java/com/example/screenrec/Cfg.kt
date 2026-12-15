@@ -87,8 +87,17 @@ object Cfg {
     }
 
     // --- Aspecto del overlay
-    val OPACITY = intArrayOf(100, 75, 50, 30)
-    fun opacity(c: Context) = OPACITY[idx(c, "opacity", 0).coerceIn(0, OPACITY.size - 1)]
+    /** Opacidad de la burbuja en porcentaje (20..100). */
+    fun opacity(c: Context) = prefs(c).getInt("opacityPct", 100).coerceIn(20, 100)
+    fun setOpacity(c: Context, v: Int) {
+        prefs(c).edit().putInt("opacityPct", v.coerceIn(20, 100)).apply()
+    }
+
+    /** Para el panel de la burbuja: baja por niveles y vuelve a 100. */
+    fun cycleOpacity(c: Context) {
+        val now = opacity(c)
+        setOpacity(c, intArrayOf(80, 60, 40, 20).firstOrNull { it < now } ?: 100)
+    }
 
     /** true = la burbuja se esconde en el borde más cercano cuando lleva unos segundos sin usarse. */
     fun dockOn(c: Context): Boolean = prefs(c).getBoolean("dock", true)

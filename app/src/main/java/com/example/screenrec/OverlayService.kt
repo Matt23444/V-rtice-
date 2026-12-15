@@ -44,6 +44,8 @@ class OverlayService : Service() {
         private const val NOTIF_ID = 2
 
         @Volatile var running = false
+        /** La pantalla de Ajustes avisa aquí para ver el cambio de opacidad al momento. */
+        @Volatile var onOpacity: (() -> Unit)? = null
     }
 
     /** ScrollView que nunca pasa de cierta altura (el panel crece hasta ahí y luego se desplaza). */
@@ -112,6 +114,7 @@ class OverlayService : Service() {
         buildBubble()
         built = true
         running = true
+        onOpacity = { applyAlpha() }
         RecordService.onState = { _ -> onActiveChanged() }
         StreamService.onState = { _ -> onActiveChanged() }
         ShotService.onFinished = { main.post { shotPending = false; syncBubble() } }
@@ -126,6 +129,7 @@ class OverlayService : Service() {
     }
 
     override fun onDestroy() {
+        onOpacity = null
         super.onDestroy()
         running = false
         main.removeCallbacksAndMessages(null)
@@ -404,7 +408,7 @@ class OverlayService : Service() {
 
         // Aspecto
         val s = section(panel, "Aspecto")
-        setting(s, "Opacidad de la burbuja", { "${Cfg.opacity(this)}%" }) { Cfg.cycle(this, "opacity", Cfg.OPACITY.size, 0) }
+        setting(s, "Opacidad de la burbuja", { "${Cfg.opacity(this)}%" }) { Cfg.cycleOpacity(this); applyAlpha() }
         setting(s, "Esconder al borde", { yn(Cfg.dockOn(this)) }) {
             Cfg.toggleDock(this)
             if (!Cfg.dockOn(this) && docked) undock() else scheduleDock()

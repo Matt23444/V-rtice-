@@ -7,6 +7,7 @@ import android.view.View
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
+import android.widget.SeekBar
 
 /** Ajustes de grabación, burbuja y transmisión. Los mismos que usa la burbuja. */
 class SettingsScreen(private val a: MainActivity) : Screen {
@@ -62,7 +63,25 @@ class SettingsScreen(private val a: MainActivity) : Screen {
         group("Burbuja") {
             row("Ocultar al grabar", { onOff(Cfg.hideBubble(a)) }) { Cfg.toggleHideBubble(a) }
             row("Esconder en el borde", { onOff(Cfg.dockOn(a)) }) { Cfg.toggleDock(a) }
-            row("Opacidad", { "${Cfg.opacity(a)} %" }) { Cfg.cycle(a, "opacity", Cfg.OPACITY.size, 0) }
+            val label = Ui.body(a, "Opacidad de la burbuja: ${Cfg.opacity(a)} %", 15f).apply {
+                setPadding(Ui.dp(a, 4), Ui.dp(a, 12), Ui.dp(a, 4), Ui.dp(a, 4))
+            }
+            addView(label)
+            addView(SeekBar(a).apply {
+                max = 80
+                progress = Cfg.opacity(a) - 20
+                setPadding(Ui.dp(a, 16), Ui.dp(a, 8), Ui.dp(a, 16), Ui.dp(a, 12))
+                setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                    override fun onProgressChanged(s: SeekBar?, v: Int, fromUser: Boolean) {
+                        if (!fromUser) return
+                        Cfg.setOpacity(a, v + 20)
+                        label.text = "Opacidad de la burbuja: ${v + 20} %"
+                        OverlayService.onOpacity?.invoke()
+                    }
+                    override fun onStartTrackingTouch(s: SeekBar?) {}
+                    override fun onStopTrackingTouch(s: SeekBar?) {}
+                })
+            })
         }
         group("Transmisión por Wi-Fi") {
             row("Modo", { if (CfgStream.h264(a)) "H.264 ligero" else "Compatible" }) { CfgStream.toggleH264(a) }
