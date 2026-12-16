@@ -43,6 +43,8 @@ object EdUi {
         if (bold) typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
     }
 
+    fun space(c: Context, h: Int) = View(c).apply { layoutParams = LinearLayout.LayoutParams(-1, dp(c, h)) }
+
     fun section(c: Context, t: String) = text(c, t.uppercase(), 11f, k.dim, true).apply {
         letterSpacing = 0.08f
         setPadding(dp(c, 2), dp(c, 10), 0, dp(c, 4))
