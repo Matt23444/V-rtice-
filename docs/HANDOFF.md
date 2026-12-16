@@ -25,3 +25,13 @@ Español neutro (sin modismos argentinos). Motorola g04s Android 14, netbook Win
 - El icono sale de `tools/make_icon.py` (Android: res/drawable/ic_launcher_*; Windows: windows/app.ico y windows/IconGeometry.cs). Para cambiarlo, editar el script y ejecutarlo.
 - Se conservaron a propósito: el id del paquete (com.vortice.app2), la carpeta Movies/Pictures «Vortice», los archivos «Vortice_*», `%AppData%\Vortice` y el espacio de nombres C#. Así no se pierden videos, ajustes ni actualizaciones.
 - El ejecutable de Windows es ahora Nebula.exe y los artifacts se llaman Nebula-apk y Nebula-Windows.
+
+## Editor de video nuevo (2026-12-16)
+Sustituye al editor de un solo clip. Archivos en `app/src/main/java/com/example/screenrec/`:
+- `Project.kt`: modelo (Clip, Layer, Track, Project) con JSON; deshacer = instantáneas JSON; borrador en `filesDir/editor_draft.json`.
+- `TimelineView.kt`: línea de tiempo con marca fija al centro, zoom con pellizco, tiradores de recorte, reordenar con pulsación larga, ajuste magnético.
+- `EditorStage.kt`: lienzo con proporción elegida, video (ExoPlayer + TextureView), capas con gestos (arrastrar, pellizcar, esquina).
+- `EditorFx.kt`: filtros/ajustes (una sola ColorMatrix), fundidos, dibujo de capas (`OverlayArt`, igual en vista previa y exportación), `GainProcessor`, WAV de silencio para desplazar audio.
+- `EditorExport.kt`: arma la `Composition` (varios fragmentos, velocidad, giro, `Presentation`, filtro, fundidos, capas, pistas de audio, bitrate), foto→clip, fotograma→PNG.
+- `EditorActivity.kt`, `EditorUi.kt`: interfaz y paneles.
+Notas: Media3 1.3.1 no tiene `EditedMediaItemSequence.Builder`/`addGap` (por eso el WAV de silencio). Sin probar en dispositivo: sentido de giro/espejo en la exportación, mezcla de audio con distintos formatos, fotos como clip, vista previa de música (MediaPlayer). Pendiente posible: fotogramas clave, croma, estabilización, subtítulos automáticos, curvas de velocidad.
