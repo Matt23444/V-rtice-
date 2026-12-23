@@ -38,3 +38,6 @@ Notas: Media3 1.3.1 no tiene `EditedMediaItemSequence.Builder`/`addGap` (por eso
 
 ## Mapa del código (graphify)
 `graphify-out/GRAPH_REPORT.md` y `graph.json` describen el código (1402 nodos, 66 comunidades). Consultar: `graphify query "..."`, `graphify explain "X"`, `graphify callers X`. Regenerar tras cambios: `graphify update .` (sin LLM; instalar con `uv tool install graphifyy`).
+
+## Enviar a Discord (2026-12-23, solo Android)
+`Discord.kt`: webhook guardado en `cfg` (`dc_hook`, nunca se muestra ni se registra), límite elegible (10 MB–1 GB), `post()` multipart con `allowed_mentions` vacío, `DiscordFlow` (confirmación manual → reducir con Transformer si pesa más que el límite → subir). Entrada: galería → menú del archivo → «Enviar a Discord». Ajustes → Discord: enlace, límite y mensaje de prueba. Sin probar con un servidor real. Pendiente: pasar videos a la PC y todo lo de Windows (el usuario solo tiene Android por ahora).
