@@ -1,0 +1,398 @@
+{
+  ".github/workflows/build-windows.yml": {
+    "mtime": 1797332714.7068818,
+    "seen": 1798011358.5826318,
+    "ast_hash": "98fe70f553c197f2afe7e6c806da50d7",
+    "semantic_hash": ""
+  },
+  ".github/workflows/build.yml": {
+    "mtime": 1797332714.7067242,
+    "seen": 1798011358.5826387,
+    "ast_hash": "266b3bec3155522d7e43c9f681505e18",
+    "semantic_hash": ""
+  },
+  "app/build.gradle.kts": {
+    "mtime": 1797249180.1676884,
+    "seen": 1798011358.5826418,
+    "ast_hash": "7c80bf719731df0de921dc9614b718ce",
+    "semantic_hash": ""
+  },
+  "app/src/main/java/com/example/screenrec/CaptureRequestActivity.kt": {
+    "mtime": 1797269307.3634784,
+    "seen": 1798011358.5826435,
+    "ast_hash": "ce2c51711bce99a690d2ca660100f225",
+    "semantic_hash": ""
+  },
+  "app/src/main/java/com/example/screenrec/Cfg.kt": {
+    "mtime": 1797312190.7201467,
+    "seen": 1798011358.5826445,
+    "ast_hash": "80e5a8de88e214de5304f1b5fd70fb8e",
+    "semantic_hash": ""
+  },
+  "app/src/main/java/com/example/screenrec/CfgStream.kt": {
+    "mtime": 1797293161.1353953,
+    "seen": 1798011358.5826454,
+    "ast_hash": "80b04902c5fa72abb6e60b89c3bab7aa",
+    "semantic_hash": ""
+  },
+  "app/src/main/java/com/example/screenrec/DrawOverlay.kt": {
+    "mtime": 1797269307.3634784,
+    "seen": 1798011358.5826466,
+    "ast_hash": "7235c47bce0efbbba93f91f41e44073e",
+    "semantic_hash": ""
+  },
+  "app/src/main/java/com/example/screenrec/EditorActivity.kt": {
+    "mtime": 1797394326.0231042,
+    "seen": 1798011358.5826473,
+    "ast_hash": "ff214bef49d80c3c59d8ebee3c4a2e15",
+    "semantic_hash": ""
+  },
+  "app/src/main/java/com/example/screenrec/EditorExport.kt": {
+    "mtime": 1797370789.5075867,
+    "seen": 1798011358.5826485,
+    "ast_hash": "e308645a6aef35b9653e7bd60704fa04",
+    "semantic_hash": ""
+  },
+  "app/src/main/java/com/example/screenrec/EditorFx.kt": {
+    "mtime": 1797370602.1915755,
+    "seen": 1798011358.5826492,
+    "ast_hash": "ca10e62e07d8b074e073b7905f3c6479",
+    "semantic_hash": ""
+  },
+  "app/src/main/java/com/example/screenrec/EditorStage.kt": {
+    "mtime": 1797370873.8094678,
+    "seen": 1798011358.5826504,
+    "ast_hash": "41c12425f9ae7adf63fdc78714cc944b",
+    "semantic_hash": ""
+  },
+  "app/src/main/java/com/example/screenrec/EditorUi.kt": {
+    "mtime": 1797394406.0456991,
+    "seen": 1798011358.5826514,
+    "ast_hash": "7362eaee4bfcc8eb5128f7a93b38f96c",
+    "semantic_hash": ""
+  },
+  "app/src/main/java/com/example/screenrec/FragMp4Muxer.java": {
+    "mtime": 1797269379.8583276,
+    "seen": 1798011358.5826523,
+    "ast_hash": "1bc936dd04ce49b69f18919c15069101",
+    "semantic_hash": ""
+  },
+  "app/src/main/java/com/example/screenrec/GalleryScreen.kt": {
+    "mtime": 1797269307.3634784,
+    "seen": 1798011358.5826535,
+    "ast_hash": "d011b37646c1bd01df9f840d9e2838a2",
+    "semantic_hash": ""
+  },
+  "app/src/main/java/com/example/screenrec/GlRepeater.java": {
+    "mtime": 1797293161.1289756,
+    "seen": 1798011358.5826542,
+    "ast_hash": "c461ca49c3adcca8fd91e72dcff99b8c",
+    "semantic_hash": ""
+  },
+  "app/src/main/java/com/example/screenrec/HomeScreen.kt": {
+    "mtime": 1797332714.702687,
+    "seen": 1798011358.5826552,
+    "ast_hash": "dbe4c564b20e852a4659e03ca2326317",
+    "semantic_hash": ""
+  },
+  "app/src/main/java/com/example/screenrec/LiveEncoder.kt": {
+    "mtime": 1797293161.1369898,
+    "seen": 1798011358.582656,
+    "ast_hash": "8ac6e81e2794011d6257d86bc045334b",
+    "semantic_hash": ""
+  },
+  "app/src/main/java/com/example/screenrec/LiveHub.java": {
+    "mtime": 1797269379.859735,
+    "seen": 1798011358.582657,
+    "ast_hash": "5a61a7cf13ab84a43fb7583ca3e0a44b",
+    "semantic_hash": ""
+  },
+  "app/src/main/java/com/example/screenrec/MainActivity.kt": {
+    "mtime": 1797269307.3674784,
+    "seen": 1798011358.5826578,
+    "ast_hash": "96b66677a2b062bd4c9794dae7140ffb",
+    "semantic_hash": ""
+  },
+  "app/src/main/java/com/example/screenrec/MediaRepo.kt": {
+    "mtime": 1797269307.3674784,
+    "seen": 1798011358.5826588,
+    "ast_hash": "15110c7ae757be945e2d602a0f7d3c17",
+    "semantic_hash": ""
+  },
+  "app/src/main/java/com/example/screenrec/Net.kt": {
+    "mtime": 1797249177.4502866,
+    "seen": 1798011358.5826595,
+    "ast_hash": "01a6af40ca1b56b03924db15144d2bb6",
+    "semantic_hash": ""
+  },
+  "app/src/main/java/com/example/screenrec/OverlayService.kt": {
+    "mtime": 1797332714.7019205,
+    "seen": 1798011358.5826604,
+    "ast_hash": "e05f5fd05b36e1f911c70a7d5d808579",
+    "semantic_hash": ""
+  },
+  "app/src/main/java/com/example/screenrec/PauseClock.java": {
+    "mtime": 1797269307.3674784,
+    "seen": 1798011358.5826616,
+    "ast_hash": "c6e2c262b7225d2947e1002bfda49645",
+    "semantic_hash": ""
+  },
+  "app/src/main/java/com/example/screenrec/PlayerActivity.kt": {
+    "mtime": 1797269307.3674784,
+    "seen": 1798011358.5826626,
+    "ast_hash": "bbc4f99a873dfb86b2a79e53701f42f8",
+    "semantic_hash": ""
+  },
+  "app/src/main/java/com/example/screenrec/Project.kt": {
+    "mtime": 1797370746.2991571,
+    "seen": 1798011358.5826638,
+    "ast_hash": "97332eb065359d355c378036507a441a",
+    "semantic_hash": ""
+  },
+  "app/src/main/java/com/example/screenrec/QrCode.kt": {
+    "mtime": 1797293161.1386397,
+    "seen": 1798011358.5826645,
+    "ast_hash": "1fb642e2f158bb4a125a5d8b535b8c9e",
+    "semantic_hash": ""
+  },
+  "app/src/main/java/com/example/screenrec/QuickTileService.kt": {
+    "mtime": 1797332714.702317,
+    "seen": 1798011358.5826652,
+    "ast_hash": "c8d11aea76ac5b1a7ef070b974043792",
+    "semantic_hash": ""
+  },
+  "app/src/main/java/com/example/screenrec/RecordService.kt": {
+    "mtime": 1797332714.7030833,
+    "seen": 1798011358.5826662,
+    "ast_hash": "cf5d816e4b880279693d35730f817450",
+    "semantic_hash": ""
+  },
+  "app/src/main/java/com/example/screenrec/Recorder.kt": {
+    "mtime": 1797269307.3674784,
+    "seen": 1798011358.582667,
+    "ast_hash": "675bedcc233659b450ac070a94dc1b30",
+    "semantic_hash": ""
+  },
+  "app/src/main/java/com/example/screenrec/RtmpPublisher.java": {
+    "mtime": 1797249177.4502866,
+    "seen": 1798011358.5826678,
+    "ast_hash": "6065bcccb4ef655b6927574db218057f",
+    "semantic_hash": ""
+  },
+  "app/src/main/java/com/example/screenrec/SettingsScreen.kt": {
+    "mtime": 1797312190.720711,
+    "seen": 1798011358.5826685,
+    "ast_hash": "cfb95f4cfbee6ac4828f1ed69d1daffc",
+    "semantic_hash": ""
+  },
+  "app/src/main/java/com/example/screenrec/ShotService.kt": {
+    "mtime": 1797269307.3674784,
+    "seen": 1798011358.5826693,
+    "ast_hash": "2154411f8713825cf74a912236501ce1",
+    "semantic_hash": ""
+  },
+  "app/src/main/java/com/example/screenrec/Store.kt": {
+    "mtime": 1797269307.3674784,
+    "seen": 1798011358.5826705,
+    "ast_hash": "29cf5de0ab8e350d27b59545bd64a0be",
+    "semantic_hash": ""
+  },
+  "app/src/main/java/com/example/screenrec/StreamServer.kt": {
+    "mtime": 1797293161.2216103,
+    "seen": 1798011358.5826714,
+    "ast_hash": "1bd6fa3b3ac1fb214b93f18c1b2cc8f6",
+    "semantic_hash": ""
+  },
+  "app/src/main/java/com/example/screenrec/StreamService.kt": {
+    "mtime": 1797293176.9777315,
+    "seen": 1798011358.582672,
+    "ast_hash": "c39b2c277d081ca388ede171d62cbb4b",
+    "semantic_hash": ""
+  },
+  "app/src/main/java/com/example/screenrec/TimelineView.kt": {
+    "mtime": 1797370873.809136,
+    "seen": 1798011358.5826728,
+    "ast_hash": "dbad436fb1831942dd762ec104a84e7f",
+    "semantic_hash": ""
+  },
+  "app/src/main/java/com/example/screenrec/Ui.kt": {
+    "mtime": 1797332714.7011921,
+    "seen": 1798011358.582674,
+    "ast_hash": "2130b6b84769cfae46e168713d6b2abc",
+    "semantic_hash": ""
+  },
+  "build.gradle.kts": {
+    "mtime": 1797249177.4508145,
+    "seen": 1798011358.5826747,
+    "ast_hash": "4adfa0403ebe063e5d5faaf6a7b72e43",
+    "semantic_hash": ""
+  },
+  "settings.gradle.kts": {
+    "mtime": 1797249177.4508145,
+    "seen": 1798011358.5826755,
+    "ast_hash": "a5a2eea3d3fd4b8db6bd9db1f1ea87fa",
+    "semantic_hash": ""
+  },
+  "tools/make_icon.py": {
+    "mtime": 1797332690.3684797,
+    "seen": 1798011358.5826764,
+    "ast_hash": "170b2319acae8b2cd002eb1345c51586",
+    "semantic_hash": ""
+  },
+  "windows/Art.cs": {
+    "mtime": 1797332714.6989193,
+    "seen": 1798011358.5826774,
+    "ast_hash": "897c7822f630951b7cfff33db45afa1f",
+    "semantic_hash": ""
+  },
+  "windows/Bubble.cs": {
+    "mtime": 1797332714.7052608,
+    "seen": 1798011358.582678,
+    "ast_hash": "da84416a3eda24e46021a93722ec455e",
+    "semantic_hash": ""
+  },
+  "windows/Config.cs": {
+    "mtime": 1797311725.028123,
+    "seen": 1798011358.5826788,
+    "ast_hash": "4f5c6ab225a64732a3b24f39439026cb",
+    "semantic_hash": ""
+  },
+  "windows/Ffmpeg.cs": {
+    "mtime": 1797293436.4333735,
+    "seen": 1798011358.5826824,
+    "ast_hash": "974459181a228b0916b5e119027c4198",
+    "semantic_hash": ""
+  },
+  "windows/FfmpegArgs.cs": {
+    "mtime": 1797293616.6086338,
+    "seen": 1798011358.5826833,
+    "ast_hash": "ac99c3571e11cd2328e77ed22078d556",
+    "semantic_hash": ""
+  },
+  "windows/HotkeyWindow.cs": {
+    "mtime": 1797249177.450986,
+    "seen": 1798011358.5826845,
+    "ast_hash": "efd8809d789407dcdfab4114461d6d74",
+    "semantic_hash": ""
+  },
+  "windows/IconGeometry.cs": {
+    "mtime": 1797332690.4220276,
+    "seen": 1798011358.5826855,
+    "ast_hash": "b02ce5da75510941ba279864cd56438d",
+    "semantic_hash": ""
+  },
+  "windows/LiveHub.cs": {
+    "mtime": 1797293436.424992,
+    "seen": 1798011358.5826864,
+    "ast_hash": "36a7e15fa929cf8bb31c95cc1a936de7",
+    "semantic_hash": ""
+  },
+  "windows/LoopbackPcm.cs": {
+    "mtime": 1797293616.6067328,
+    "seen": 1798011358.5826871,
+    "ast_hash": "bffd4ef0e73061a28241b57f031d8313",
+    "semantic_hash": ""
+  },
+  "windows/Mp4Splitter.cs": {
+    "mtime": 1797293436.4315243,
+    "seen": 1798011358.5826883,
+    "ast_hash": "1c821c3396f534bbc4ef60be87ed0b38",
+    "semantic_hash": ""
+  },
+  "windows/Native.cs": {
+    "mtime": 1797293622.7344706,
+    "seen": 1798011358.582689,
+    "ast_hash": "810429dea52186eae3c3a1d0bf372bec",
+    "semantic_hash": ""
+  },
+  "windows/Overlays.cs": {
+    "mtime": 1797293616.6136796,
+    "seen": 1798011358.58269,
+    "ast_hash": "6b291130dc57766bbfb9efc9108c08de",
+    "semantic_hash": ""
+  },
+  "windows/PcStreamer.cs": {
+    "mtime": 1797293616.6452553,
+    "seen": 1798011358.5826907,
+    "ast_hash": "7b822c13c51f383b2b08b7e3233b51da",
+    "semantic_hash": ""
+  },
+  "windows/Program.cs": {
+    "mtime": 1797332714.7050173,
+    "seen": 1798011358.5826933,
+    "ast_hash": "1a9672f18b14c29e96028593486ac27c",
+    "semantic_hash": ""
+  },
+  "windows/RecController.cs": {
+    "mtime": 1797293616.6418808,
+    "seen": 1798011358.5826943,
+    "ast_hash": "b26ef57a5202c608201e390940533d97",
+    "semantic_hash": ""
+  },
+  "windows/SettingsForm.cs": {
+    "mtime": 1797332714.7063007,
+    "seen": 1798011358.5826955,
+    "ast_hash": "828e9c2de04885bf24a007ee7e782290",
+    "semantic_hash": ""
+  },
+  "windows/StreamServer.cs": {
+    "mtime": 1797293616.6448352,
+    "seen": 1798011358.5826967,
+    "ast_hash": "8529dd65ca78c30a70bf5253f465cfa8",
+    "semantic_hash": ""
+  },
+  "windows/Theme.cs": {
+    "mtime": 1797332714.704756,
+    "seen": 1798011358.5826974,
+    "ast_hash": "b42f6ba12e41d59f8ea72b3db90facae",
+    "semantic_hash": ""
+  },
+  "windows/TrayApp.cs": {
+    "mtime": 1797332714.7056463,
+    "seen": 1798011358.5826986,
+    "ast_hash": "696d4cae7607862d785e5dbbc63798e2",
+    "semantic_hash": ""
+  },
+  "windows/Vortice.csproj": {
+    "mtime": 1797332714.7065892,
+    "seen": 1798011358.5826995,
+    "ast_hash": "c6e97d193204be3cbd1c4376a4485167",
+    "semantic_hash": ""
+  },
+  "windows/YouTubeLive.cs": {
+    "mtime": 1797332714.705846,
+    "seen": 1798011358.5827003,
+    "ast_hash": "0bc26c1c5dc28f079beccd8c98ea5da8",
+    "semantic_hash": ""
+  },
+  "README.md": {
+    "mtime": 1797332721.112009,
+    "seen": 1798011358.5827012,
+    "ast_hash": "1c69ebbfc2703f3c8a94dd4416bfa791",
+    "semantic_hash": ""
+  },
+  "app/src/main/assets/viewer.html": {
+    "mtime": 1797332714.7036278,
+    "seen": 1798011358.5827024,
+    "ast_hash": "9ec77b265fd1f61eea148fe1faca9af8",
+    "semantic_hash": ""
+  },
+  "docs/HANDOFF.md": {
+    "mtime": 1797394542.4591172,
+    "seen": 1798011358.582703,
+    "ast_hash": "1c4d382af40af565281250e3c3fd2522",
+    "semantic_hash": ""
+  },
+  "docs/V2.md": {
+    "mtime": 1797249180.169682,
+    "seen": 1798011358.582704,
+    "ast_hash": "673ab0e56c77cf48d67e2f0cbfe4e0ec",
+    "semantic_hash": ""
+  },
+  "windows/viewer.html": {
+    "mtime": 1797332714.704234,
+    "seen": 1798011358.5827048,
+    "ast_hash": "9ec77b265fd1f61eea148fe1faca9af8",
+    "semantic_hash": ""
+  }
+}

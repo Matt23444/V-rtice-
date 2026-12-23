@@ -35,3 +35,6 @@ Sustituye al editor de un solo clip. Archivos en `app/src/main/java/com/example/
 - `EditorExport.kt`: arma la `Composition` (varios fragmentos, velocidad, giro, `Presentation`, filtro, fundidos, capas, pistas de audio, bitrate), foto→clip, fotograma→PNG.
 - `EditorActivity.kt`, `EditorUi.kt`: interfaz y paneles.
 Notas: Media3 1.3.1 no tiene `EditedMediaItemSequence.Builder`/`addGap` (por eso el WAV de silencio). Sin probar en dispositivo: sentido de giro/espejo en la exportación, mezcla de audio con distintos formatos, fotos como clip, vista previa de música (MediaPlayer). Pendiente posible: fotogramas clave, croma, estabilización, subtítulos automáticos, curvas de velocidad.
+
+## Mapa del código (graphify)
+`graphify-out/GRAPH_REPORT.md` y `graph.json` describen el código (1402 nodos, 66 comunidades). Consultar: `graphify query "..."`, `graphify explain "X"`, `graphify callers X`. Regenerar tras cambios: `graphify update .` (sin LLM; instalar con `uv tool install graphifyy`).
