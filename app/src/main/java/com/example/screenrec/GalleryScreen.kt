@@ -103,10 +103,11 @@ class GalleryScreen(private val a: MainActivity, private val editorMode: Boolean
 
     private fun menu(it: MediaRepo.Item) {
         val mime = if (it.video) "video/mp4" else "image/png"
-        val options = if (it.video) arrayOf("Compartir", "Editar", "Borrar") else arrayOf("Compartir", "Borrar")
+        val options = if (it.video) arrayOf("Compartir", "Enviar a Discord", "Editar", "Borrar") else arrayOf("Compartir", "Enviar a Discord", "Borrar")
         AlertDialog.Builder(a).setItems(options) { _, n ->
             when (options[n]) {
                 "Compartir" -> MediaRepo.share(a, it.uri, mime)
+                "Enviar a Discord" -> DiscordFlow.start(a, it.uri, it.video)
                 "Editar" -> a.startActivity(Intent(a, EditorActivity::class.java).setData(it.uri))
                 else -> confirmDelete(a, it.uri) { onShow() }
             }

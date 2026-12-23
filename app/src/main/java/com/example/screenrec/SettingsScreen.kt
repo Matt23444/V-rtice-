@@ -93,6 +93,35 @@ class SettingsScreen(private val a: MainActivity) : Screen {
             row("Calidad", { Cfg.streamQualityName(a) }) { Cfg.cycle(a, "sq", Cfg.STREAM_Q.size, Cfg.DEF_SQ) }
             row("Sonido", { onOff(Cfg.streamAudioOn(a)) }) { Cfg.toggleStreamAudio(a) }
         }
+        group("Discord") {
+            addView(Ui.body(a, "Los videos se envían solo cuando tú lo pides, desde la galería (mantén o toca un video → Enviar a Discord). Pega aquí el enlace del webhook de tu canal: es como una contraseña, no lo compartas.", 13f, dim = true))
+            val state = Ui.body(a, "", 13f, dim = true)
+            fun refresh() {
+                val h = Discord.hook(a)
+                state.text = when {
+                    h.isEmpty() -> "Sin configurar"
+                    Discord.validHook(h) -> "Enlace válido"
+                    else -> "El enlace no parece un webhook de Discord"
+                }
+            }
+            addView(EditText(a).apply {
+                hint = "Enlace del webhook"
+                inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+                setSingleLine(true)
+                setTextColor(Ui.colors(a).text)
+                setHintTextColor(Ui.colors(a).dim)
+                setText(Discord.hook(a))
+                addTextChangedListener(object : TextWatcher {
+                    override fun afterTextChanged(s: Editable?) { Discord.setHook(a, s?.toString() ?: ""); refresh() }
+                    override fun beforeTextChanged(s: CharSequence?, st: Int, c: Int, n: Int) {}
+                    override fun onTextChanged(s: CharSequence?, st: Int, b: Int, c: Int) {}
+                })
+            })
+            refresh()
+            addView(state)
+            row("Límite de tamaño", { Discord.LIMIT_NAMES[Discord.limitIdx(a)] }) { Discord.cycleLimit(a) }
+            row("Enviar mensaje de prueba", { "Probar" }) { Discord.test(a) }
+        }
         group("YouTube en vivo") {
             addView(Ui.body(a, "Clave de transmisión (YouTube Studio → Crear → Transmitir en vivo). Es como una contraseña.", 13f, dim = true))
             addView(EditText(a).apply {
