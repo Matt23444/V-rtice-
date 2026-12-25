@@ -63,18 +63,19 @@ class Layer(var id: Int, var kind: Int) {
     var opacity = 1f
     var animIn = 1
     var animOut = 1
+    var caption = false         // subtítulo generado automáticamente
 
     fun copy(newId: Int) = Layer(newId, kind).also {
         it.text = text; it.uri = uri; it.startMs = startMs; it.endMs = endMs; it.x = (x + 0.04f).coerceAtMost(0.95f)
         it.y = (y + 0.04f).coerceAtMost(0.95f); it.size = size; it.rot = rot; it.color = color; it.bg = bg
         it.bold = bold; it.font = font; it.shadow = shadow; it.outline = outline; it.opacity = opacity
-        it.animIn = animIn; it.animOut = animOut
+        it.animIn = animIn; it.animOut = animOut; it.caption = caption
     }
 
     fun toJson() = JSONObject().put("id", id).put("k", kind).put("t", text).put("u", uri).put("s", startMs)
         .put("e", endMs).put("x", x.toDouble()).put("y", y.toDouble()).put("sz", size.toDouble())
         .put("r", rot.toDouble()).put("c", color).put("bg", bg).put("b", bold).put("f", font)
-        .put("sh", shadow).put("ol", outline).put("op", opacity.toDouble()).put("ai", animIn).put("ao", animOut)
+        .put("sh", shadow).put("ol", outline).put("op", opacity.toDouble()).put("ai", animIn).put("ao", animOut).put("cp", caption)
 
     companion object {
         const val KIND_TEXT = 0
@@ -86,7 +87,7 @@ class Layer(var id: Int, var kind: Int) {
             it.size = o.optDouble("sz", 0.1).toFloat(); it.rot = o.optDouble("r").toFloat()
             it.color = o.optInt("c", -1); it.bg = o.optInt("bg"); it.bold = o.optBoolean("b", true)
             it.font = o.optInt("f"); it.shadow = o.optBoolean("sh", true); it.outline = o.optBoolean("ol")
-            it.opacity = o.optDouble("op", 1.0).toFloat(); it.animIn = o.optInt("ai"); it.animOut = o.optInt("ao")
+            it.opacity = o.optDouble("op", 1.0).toFloat(); it.animIn = o.optInt("ai"); it.animOut = o.optInt("ao"); it.caption = o.optBoolean("cp")
         }
     }
 }

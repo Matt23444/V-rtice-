@@ -19,7 +19,7 @@ android {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
-            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             // Firma con la clave de depuración para poder instalarlo directamente.
             signingConfig = signingConfigs.getByName("debug")
         }
@@ -47,4 +47,7 @@ dependencies {
     implementation("androidx.media3:media3-ui:1.3.1")
     // Código QR para abrir el enlace de la transmisión
     implementation("com.google.zxing:core:3.5.3")
+    // Reconocimiento de voz sin internet para los subtítulos automáticos (Apache-2.0)
+    implementation("com.alphacephei:vosk-android:0.3.47")
+    implementation("net.java.dev.jna:jna:5.13.0@aar")
 }
