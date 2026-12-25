@@ -323,6 +323,7 @@ class EditorActivity : Activity(), TimelineHost, StageHost, ThumbSource {
                 t("⇋", "Espejo") { change(true) { c.flipH = !c.flipH } }
                 t("⇵", "Invertir") { change(true) { c.flipV = !c.flipV } }
                 t("◑", "Transición", panelName == "trans") { panelTrans() }
+                t("🎙", "Voz", panelName == "voice") { panelVoice() }
                 t("⧉", "Duplicar") { change(true) { p.clips.add(p.clips.indexOf(c) + 1, c.copy(p.newId())) } }
                 t("📷", "Fotograma") { saveFrame(c) }
                 t("🗑", "Eliminar", danger = true) { deleteClip(c) }
@@ -334,6 +335,7 @@ class EditorActivity : Activity(), TimelineHost, StageHost, ThumbSource {
                 if (l.kind == Layer.KIND_TEXT) t("Aa", "Estilo", panelName == "style") { panelStyle() }
                 t("⤢", "Tamaño", panelName == "size") { panelLayerSize() }
                 t("✦", "Animación", panelName == "anim") { panelAnim() }
+                t("◆", "Fotogramas", panelName == "kf") { panelKeyframes() }
                 t("⇥", "Al cursor") { change { val len = l.endMs - l.startMs; l.startMs = timeMs; l.endMs = timeMs + len } }
                 t("✂", "Dividir") { splitLayer(l) }
                 t("⧉", "Duplicar") { change { val n = l.copy(p.newId()); p.layers += n; setSelection(TimelineView.SEL_LAYER, n.id) } }
@@ -360,6 +362,7 @@ class EditorActivity : Activity(), TimelineHost, StageHost, ThumbSource {
                 t("◐", "Filtros", panelName == "filters") { panelFilters() }
                 t("☼", "Ajustes", panelName == "adjust") { panelAdjust() }
                 t("▭", "Formato", panelName == "format") { panelFormat() }
+                t("CC", "Subtítulos", panelName == "captions") { panelCaptions() }
             }
         }
     }
@@ -961,16 +964,19 @@ class EditorActivity : Activity(), TimelineHost, StageHost, ThumbSource {
         )
     }
 
+    private fun loc(l: Layer) = (timeMs - l.startMs).coerceAtLeast(0L)
+
     private fun panelLayerSize() {
         val l = curLayer() ?: return
+        val e = l.eff(loc(l))
         showPanel(
             "size", title("Tamaño, giro y opacidad"),
-            EdUi.slider(this, "Tamaño", 2, 100, (l.size * 100).toInt(), { "$it %" },
-                onStart = { pushUndo() }, onChange = { l.size = it / 100f; stage.redraw(); scheduleSave() }),
-            EdUi.slider(this, "Giro", -180, 180, l.rot.toInt(), { "$it°" },
-                onStart = { pushUndo() }, onChange = { l.rot = it.toFloat(); stage.redraw(); scheduleSave() }),
-            EdUi.slider(this, "Opacidad", 5, 100, (l.opacity * 100).toInt(), { "$it %" },
-                onStart = { pushUndo() }, onChange = { l.opacity = it / 100f; stage.redraw(); scheduleSave() }),
+            EdUi.slider(this, "Tamaño", 2, 100, (e.size * 100).toInt().coerceIn(2, 100), { "$it %" },
+                onStart = { pushUndo() }, onChange = { l.edit(loc(l), ns = it / 100f); stage.redraw(); scheduleSave() }),
+            EdUi.slider(this, "Giro", -180, 180, e.rot.toInt().coerceIn(-180, 180), { "$it°" },
+                onStart = { pushUndo() }, onChange = { l.edit(loc(l), nr = it.toFloat()); stage.redraw(); scheduleSave() }),
+            EdUi.slider(this, "Opacidad", 5, 100, (e.opacity * 100).toInt().coerceIn(5, 100), { "$it %" },
+                onStart = { pushUndo() }, onChange = { l.edit(loc(l), no = it / 100f); stage.redraw(); scheduleSave() }),
             EdUi.text(this, "También puedes arrastrar la capa, pellizcar con dos dedos o tirar de la esquina.", 12f, k.dim)
         )
     }
@@ -983,7 +989,9 @@ class EditorActivity : Activity(), TimelineHost, StageHost, ThumbSource {
             EdUi.section(this, "Entrada"),
             EdUi.chips(this, ins, l.animIn) { n -> change { l.animIn = n }; timeMs = l.startMs; seekPlayer(); updateTime(); panelAnim() },
             EdUi.section(this, "Salida"),
-            EdUi.chips(this, OverlayArt.ANIM_OUT.toList(), l.animOut) { n -> change { l.animOut = n }; timeMs = max(l.startMs, l.endMs - OverlayArt.ANIM_MS / 2); seekPlayer(); updateTime(); panelAnim() }
+            EdUi.chips(this, OverlayArt.ANIM_OUT.toList(), l.animOut) { n -> change { l.animOut = n }; timeMs = max(l.startMs, l.endMs - OverlayArt.ANIM_MS / 2); seekPlayer(); updateTime(); panelAnim() },
+            EdUi.section(this, "Bucle (mientras se ve)"),
+            EdUi.chips(this, OverlayArt.ANIM_LOOP.toList(), l.animLoop) { n -> change { l.animLoop = n }; panelAnim() }
         )
     }
 
@@ -996,7 +1004,10 @@ class EditorActivity : Activity(), TimelineHost, StageHost, ThumbSource {
             EdUi.slider(this, "Entrada gradual", 0, 50, (a.fadeInMs / 100).toInt(), { "%.1f s".format(it / 10f) },
                 onStart = { pushUndo() }, onChange = { a.fadeInMs = it * 100L; scheduleSave() }),
             EdUi.slider(this, "Salida gradual", 0, 50, (a.fadeOutMs / 100).toInt(), { "%.1f s".format(it / 10f) },
-                onStart = { pushUndo() }, onChange = { a.fadeOutMs = it * 100L; scheduleSave() })
+                onStart = { pushUndo() }, onChange = { a.fadeOutMs = it * 100L; scheduleSave() }),
+            EdUi.section(this, "Limpieza de voz (al exportar)"),
+            EdUi.chips(this, listOf("Apagada", "Suave", "Fuerte"), a.clean) { n -> change { a.clean = n }; panelTrackVolume() },
+            EdUi.toggle(this, "Parejar el volumen", a.level) { on -> change { a.level = on } }
         )
     }
 
@@ -1045,15 +1056,17 @@ class EditorActivity : Activity(), TimelineHost, StageHost, ThumbSource {
             Adj("Calidez", -100, { p.warmth }, { p.warmth = it }),
             Adj("Matiz (verde ↔ magenta)", -100, { p.tint }, { p.tint = it }),
             Adj("Desvanecido", 0, { p.fade }, { p.fade = it }),
-            Adj("Viñeta", 0, { p.vignette }, { p.vignette = it })
+            Adj("Viñeta", 0, { p.vignette }, { p.vignette = it }),
+            Adj("Grano de película", 0, { p.grain }, { p.grain = it })
         )
         val views = ArrayList<View>()
         views += title("Ajustes de color", EdUi.pill(this, "Restablecer", false) {
-            change { p.brightness = 0; p.contrast = 0; p.saturation = 0; p.warmth = 0; p.tint = 0; p.fade = 0; p.vignette = 0 }
+            change { p.brightness = 0; p.contrast = 0; p.saturation = 0; p.warmth = 0; p.tint = 0; p.fade = 0; p.vignette = 0; p.grain = 0; p.bars = false }
             panelAdjust()
         }.apply { setPadding(EdUi.dp(context, 12), EdUi.dp(context, 5), EdUi.dp(context, 12), EdUi.dp(context, 5)) })
         for (a in list) views += EdUi.slider(this, a.name, a.min, 100, a.get(), { v -> "$v" },
             onStart = { pushUndo() }, onChange = { a.set(it); stage.applyFilter(); stage.redraw(); scheduleSave() })
+        views += EdUi.toggle(this, "Barras de cine", p.bars) { on -> change { p.bars = on } }
         showPanel("adjust", *views.toTypedArray())
     }
 
@@ -1066,6 +1079,161 @@ class EditorActivity : Activity(), TimelineHost, StageHost, ThumbSource {
             EdUi.chips(this, listOf("Ajustar (con bandas)", "Llenar (recortar)"), if (p.fill) 1 else 0) { n -> change(true) { p.fill = n == 1 }; panelFormat() },
             EdUi.toggle(this, "Fundido a negro al inicio y al final", p.fadeInOut) { on -> change(true) { p.fadeInOut = on } }
         )
+    }
+
+    // ---- voz, subtítulos y fotogramas clave
+
+    private fun seekTo(t: Long) {
+        player?.pause()
+        timeMs = t.coerceIn(0L, p.totalMs())
+        seekPlayer()
+        updateTime()
+    }
+
+    private fun panelVoice() {
+        val c = curClip() ?: return
+        if (!c.hasAudio) { showPanel("voice", title("Limpiar la voz"), EdUi.text(this, "Este fragmento no tiene audio.", 13f, k.dim)); return }
+        showPanel(
+            "voice", title("Limpiar la voz"),
+            EdUi.chips(this, listOf("Apagada", "Suave", "Fuerte"), c.clean) { n -> change { c.clean = n }; panelVoice() },
+            EdUi.toggle(this, "Parejar el volumen", c.level) { on -> change { c.level = on } },
+            EdUi.text(this, "Se aplica al exportar; en la vista previa se oye el original. Quita ruido constante (ventiladores, siseo) y parejea el volumen. No separa la voz de la música.", 12f, k.dim)
+        )
+    }
+
+    private var capStyle = 0
+
+    private fun panelCaptions() {
+        val l = Captions.lang(this)
+        val views = ArrayList<View>()
+        views += title("Subtítulos automáticos")
+        views += EdUi.section(this, "Idioma del audio")
+        views += EdUi.chips(this, Captions.LANGS.map { it.name }, Captions.langIdx(this)) { n -> Captions.setLang(this, n); panelCaptions() }
+        if (!Captions.installed(this, l)) {
+            views += EdUi.text(this, "Falta descargar el modelo de voz (${l.mb} MB, una sola vez). Después funciona sin internet.", 12.5f, k.dim)
+            views += EdUi.space(this, 6)
+            views += EdUi.pill(this, "Descargar modelo", true) { Captions.ensureModel(this, l) { panelCaptions() } }
+        } else {
+            views += EdUi.text(this, "Escribe lo que se dice en los fragmentos con audio. Funciona mejor con voz clara y poco ruido; revisa el resultado.", 12.5f, k.dim)
+            views += EdUi.space(this, 6)
+            views += EdUi.pill(this, "Generar subtítulos", true) { generateCaptions(l) }
+        }
+        val caps = p.layers.filter { it.caption }
+        if (caps.isNotEmpty()) {
+            views += EdUi.section(this, "Estilo de los ${caps.size} subtítulos")
+            views += EdUi.chips(this, Captions.STYLE_NAMES, capStyle) { n -> capStyle = n; change { caps.forEach { Captions.style(it, n) } }; panelCaptions() }
+            views += EdUi.slider(this, "Tamaño", 3, 12, (caps[0].size * 100).toInt().coerceIn(3, 12), { "$it %" },
+                onStart = { pushUndo() }, onChange = { v -> caps.forEach { it.size = v / 100f }; stage.redraw(); scheduleSave() })
+            views += EdUi.slider(this, "Posición vertical", 40, 95, (caps[0].y * 100).toInt().coerceIn(40, 95), { "$it %" },
+                onStart = { pushUndo() }, onChange = { v -> caps.forEach { it.y = v / 100f }; stage.redraw(); scheduleSave() })
+            views += EdUi.text(this, "Para corregir una palabra, toca el subtítulo en la línea de tiempo y usa «Texto».", 12f, k.dim)
+            views += EdUi.pill(this, "Borrar todos los subtítulos", false) { change(true) { p.layers.removeAll { it.caption } }; panelCaptions() }
+        }
+        showPanel("captions", *views.toTypedArray())
+    }
+
+    private class CapJob(val uri: String, val inMs: Long, val outMs: Long, val speed: Float, val start: Long)
+
+    private fun generateCaptions(l: Captions.Lang) {
+        val jobs = p.clips.mapIndexedNotNull { i, c -> if (c.hasAudio && c.volume > 0f) CapJob(c.uri, c.inMs, c.outMs, c.speed, p.clipStart(i)) else null }
+        if (jobs.isEmpty()) { Toast.makeText(this, "No hay audio para reconocer", Toast.LENGTH_LONG).show(); return }
+        if (p.layers.any { it.caption }) {
+            dlg().setTitle("Ya hay subtítulos").setMessage("¿Quieres reemplazarlos por unos nuevos?")
+                .setNegativeButton("Cancelar", null)
+                .setPositiveButton("Reemplazar") { _, _ -> runCaptions(l, jobs) }.show()
+        } else runCaptions(l, jobs)
+    }
+
+    private fun runCaptions(l: Captions.Lang, jobs: List<CapJob>) {
+        player?.pause()
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        var cancelled = false
+        val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(EdUi.dp(context, 24), EdUi.dp(context, 12), EdUi.dp(context, 24), 0) }
+        val label = EdUi.text(this, "Preparando…", 13f, k.dim)
+        val bar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal)
+        box.addView(label); box.addView(bar)
+        val d = dlg().setTitle("Escribiendo subtítulos").setView(box).setCancelable(false)
+            .setNegativeButton("Cancelar") { _, _ -> cancelled = true }.show()
+        val app = applicationContext
+        thread {
+            val words = ArrayList<Captions.Word>()
+            var error: String? = null
+            try {
+                for ((n, j) in jobs.withIndex()) {
+                    val ws = Captions.transcribe(app, Uri.parse(j.uri), l, j.inMs, j.outMs, { pct ->
+                        val all = (n * 100 + pct) / jobs.size
+                        runOnUiThread { bar.progress = all; label.text = "Escuchando… $all %" }
+                    }, { cancelled })
+                    for (w in ws) words += Captions.Word(j.start + ((w.startMs - j.inMs) / j.speed).toLong(), j.start + ((w.endMs - j.inMs) / j.speed).toLong(), w.text)
+                }
+            } catch (e: Captions.Failure) { error = e.msg }
+            val phrases = if (error == null) Captions.phrases(words.sortedBy { it.startMs }) else emptyList()
+            runOnUiThread {
+                window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                d.dismiss()
+                if (isDestroyed || cancelled) return@runOnUiThread
+                if (error != null) { dlg().setTitle("No se pudieron crear los subtítulos").setMessage(error).setPositiveButton("Cerrar", null).show(); return@runOnUiThread }
+                if (phrases.isEmpty()) { Toast.makeText(this, "No se entendió ninguna palabra", Toast.LENGTH_LONG).show(); return@runOnUiThread }
+                pushUndo()
+                p.layers.removeAll { it.caption }
+                val total = p.totalMs()
+                for (ph in phrases) {
+                    val s = ph.startMs.coerceIn(0L, total)
+                    val e = ph.endMs.coerceIn(s + 200, max(total, s + 200))
+                    val ly = Layer(p.newId(), Layer.KIND_TEXT)
+                    ly.text = ph.text; ly.startMs = s; ly.endMs = e
+                    ly.x = 0.5f; ly.y = 0.82f; ly.size = 0.06f
+                    ly.animIn = 1; ly.animOut = 0; ly.caption = true
+                    Captions.style(ly, capStyle)
+                    p.layers += ly
+                }
+                afterStructure()
+                panelCaptions()
+                Toast.makeText(this, "${phrases.size} subtítulos creados", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
+    private fun panelKeyframes() {
+        val l = curLayer() ?: return
+        val at = loc(l)
+        val views = ArrayList<View>()
+        views += title("Fotogramas clave")
+        views += EdUi.text(this, "Guardan posición, tamaño, giro y opacidad en un instante; entre dos fotogramas la capa se mueve sola. Mueve la marca de tiempo, coloca la capa en la vista previa y ya queda guardado.", 12f, k.dim)
+        val row = LinearLayout(this).apply { setPadding(0, EdUi.dp(context, 6), 0, EdUi.dp(context, 6)) }
+        row.addView(EdUi.pill(this, "◆ Añadir aquí", true) {
+            change {
+                if (l.kfs.isEmpty()) {
+                    l.kfs += Kf(0, l.x, l.y, l.size, l.rot, l.opacity)
+                }
+                val e = l.eff(at)
+                if (l.kfs.none { Math.abs(it.tMs - at) <= 60 }) { l.kfs += Kf(at, e.x, e.y, e.size, e.rot, e.opacity); l.kfs.sortBy { it.tMs } }
+            }
+            panelKeyframes()
+        }, LinearLayout.LayoutParams(-2, -2).apply { rightMargin = EdUi.dp(this@EditorActivity, 8) })
+        if (l.kfs.isNotEmpty()) {
+            row.addView(EdUi.pill(this, "Quitar este", false) {
+                change {
+                    val near = l.kfs.minByOrNull { Math.abs(it.tMs - at) }
+                    if (near != null) {
+                        l.kfs.remove(near)
+                        if (l.kfs.isEmpty()) { l.x = near.x; l.y = near.y; l.size = near.size; l.rot = near.rot; l.opacity = near.opacity }
+                    }
+                }
+                panelKeyframes()
+            }, LinearLayout.LayoutParams(-2, -2).apply { rightMargin = EdUi.dp(this@EditorActivity, 8) })
+            row.addView(EdUi.pill(this, "Quitar todos", false) {
+                change { val e = l.eff(at); l.kfs.clear(); l.x = e.x; l.y = e.y; l.size = e.size; l.rot = e.rot; l.opacity = e.opacity }
+                panelKeyframes()
+            })
+        }
+        views += HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; addView(row) }
+        if (l.kfs.isNotEmpty()) {
+            views += EdUi.section(this, "Fotogramas (toca uno para ir a él)")
+            val sel = l.kfs.indexOfFirst { Math.abs(it.tMs - at) <= 60 }
+            views += EdUi.chips(this, l.kfs.map { "◆ %.1f s".format(it.tMs / 1000f) }, sel) { n -> seekTo(l.startMs + l.kfs[n].tMs); panelKeyframes() }
+        }
+        showPanel("kf", *views.toTypedArray())
     }
 
     // ---- narración

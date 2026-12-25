@@ -122,6 +122,20 @@ class SettingsScreen(private val a: MainActivity) : Screen {
             row("Límite de tamaño", { Discord.LIMIT_NAMES[Discord.limitIdx(a)] }) { Discord.cycleLimit(a) }
             row("Enviar mensaje de prueba", { "Probar" }) { Discord.test(a) }
         }
+        group("Subtítulos automáticos") {
+            addView(Ui.body(a, "Escriben lo que se dice en el video sin usar internet. El modelo de voz se descarga una sola vez (unos 40 MB).", 13f, dim = true))
+            row("Idioma del audio", { Captions.lang(a).name }) { Captions.setLang(a, (Captions.langIdx(a) + 1) % Captions.LANGS.size) }
+            lateinit var model: LinearLayout
+            model = Ui.settingRow(a, "Modelo de voz", if (Captions.installed(a, Captions.lang(a))) "Instalado" else "Descargar") {
+                val l = Captions.lang(a)
+                if (Captions.installed(a, l)) {
+                    android.app.AlertDialog.Builder(a).setMessage("¿Borrar el modelo de ${l.name}? Podrás descargarlo otra vez.")
+                        .setNegativeButton("Cancelar", null)
+                        .setPositiveButton("Borrar") { _, _ -> Captions.delete(a, l); onShow() }.show()
+                } else Captions.ensureModel(a, l) { onShow() }
+            }
+            addView(model)
+        }
         group("YouTube en vivo") {
             addView(Ui.body(a, "Clave de transmisión (YouTube Studio → Crear → Transmitir en vivo). Es como una contraseña.", 13f, dim = true))
             addView(EditText(a).apply {
