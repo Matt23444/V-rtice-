@@ -155,10 +155,11 @@ class EditorStage(ctx: Context, private val p: Project) : FrameLayout(ctx) {
         }
 
         private fun drawSelection(c: Canvas, l: Layer, w: Int, h: Int) {
-            val (hw, hh) = OverlayArt.halfSize(l, w, h)
+            val e = l.eff(timeMs - l.startMs)
+            val (hw, hh) = OverlayArt.halfSize(l, w, h, e.size)
             c.save()
-            c.translate(l.x * w, l.y * h)
-            c.rotate(l.rot)
+            c.translate(e.x * w, e.y * h)
+            c.rotate(e.rot)
             paint.style = Paint.Style.STROKE
             paint.strokeWidth = 1.6f * d
             paint.color = accent
@@ -176,10 +177,11 @@ class EditorStage(ctx: Context, private val p: Project) : FrameLayout(ctx) {
         private fun pick(x: Float, y: Float): Layer? {
             for (l in p.layers.asReversed()) {
                 if (!OverlayArt.visible(l, timeMs)) continue
-                val (hw, hh) = OverlayArt.halfSize(l, width, height)
-                val a = -Math.toRadians(l.rot.toDouble())
-                val dx = x - l.x * width
-                val dy = y - l.y * height
+                val e = l.eff(timeMs - l.startMs)
+                val (hw, hh) = OverlayArt.halfSize(l, width, height, e.size)
+                val a = -Math.toRadians(e.rot.toDouble())
+                val dx = x - e.x * width
+                val dy = y - e.y * height
                 val rx = (dx * Math.cos(a) - dy * Math.sin(a)).toFloat()
                 val ry = (dx * Math.sin(a) + dy * Math.cos(a)).toFloat()
                 val pad = 10f * d
@@ -189,10 +191,11 @@ class EditorStage(ctx: Context, private val p: Project) : FrameLayout(ctx) {
         }
 
         private fun onCorner(l: Layer, x: Float, y: Float): Boolean {
-            val (hw, hh) = OverlayArt.halfSize(l, width, height)
-            val a = Math.toRadians(l.rot.toDouble())
-            val cx = l.x * width + (hw * Math.cos(a) - hh * Math.sin(a)).toFloat()
-            val cy = l.y * height + (hw * Math.sin(a) + hh * Math.cos(a)).toFloat()
+            val e = l.eff(timeMs - l.startMs)
+            val (hw, hh) = OverlayArt.halfSize(l, width, height, e.size)
+            val a = Math.toRadians(e.rot.toDouble())
+            val cx = e.x * width + (hw * Math.cos(a) - hh * Math.sin(a)).toFloat()
+            val cy = e.y * height + (hw * Math.sin(a) + hh * Math.cos(a)).toFloat()
             return hypot(x - cx, y - cy) <= 22f * d
         }
 
@@ -218,8 +221,9 @@ class EditorStage(ctx: Context, private val p: Project) : FrameLayout(ctx) {
                 MotionEvent.ACTION_POINTER_DOWN -> if (sel != null && e.pointerCount == 2) {
                     pinch = hypot(e.getX(0) - e.getX(1), e.getY(0) - e.getY(1))
                     pinchAng = Math.toDegrees(atan2((e.getY(1) - e.getY(0)).toDouble(), (e.getX(1) - e.getX(0)).toDouble())).toFloat()
-                    pinchSize = sel.size
-                    pinchRot = sel.rot
+                    val e0 = sel.eff(timeMs - sel.startMs)
+                    pinchSize = e0.size
+                    pinchRot = e0.rot
                     drag = 3
                     begin()
                 }
@@ -228,31 +232,37 @@ class EditorStage(ctx: Context, private val p: Project) : FrameLayout(ctx) {
                     if (drag == 3 && e.pointerCount >= 2) {
                         val dist = hypot(e.getX(0) - e.getX(1), e.getY(0) - e.getY(1))
                         val ang = Math.toDegrees(atan2((e.getY(1) - e.getY(0)).toDouble(), (e.getX(1) - e.getX(0)).toDouble())).toFloat()
-                        if (pinch > 0) sel.size = (pinchSize * dist / pinch).coerceIn(0.02f, 1.2f)
-                        sel.rot = pinchRot + (ang - pinchAng)
+                        val loc = timeMs - sel.startMs
+                        if (pinch > 0) sel.edit(loc, ns = (pinchSize * dist / pinch).coerceIn(0.02f, 1.2f))
+                        sel.edit(loc, nr = pinchRot + (ang - pinchAng))
                         host?.onLayerEdited(); invalidate()
                     } else if (drag == 1) {
                         if (!moved && hypot(e.x - lx, e.y - ly) < 6 * d) return true
                         moved = true
                         begin()
-                        sel.x = (sel.x + (e.x - lx) / width).coerceIn(0f, 1f)
-                        sel.y = (sel.y + (e.y - ly) / height).coerceIn(0f, 1f)
-                        guideX = Math.abs(sel.x - 0.5f) < 0.02f
-                        guideY = Math.abs(sel.y - 0.5f) < 0.02f
-                        if (guideX) sel.x = 0.5f
-                        if (guideY) sel.y = 0.5f
+                        val loc = timeMs - sel.startMs
+                        val cur = sel.eff(loc)
+                        var nx = (cur.x + (e.x - lx) / width).coerceIn(0f, 1f)
+                        var ny = (cur.y + (e.y - ly) / height).coerceIn(0f, 1f)
+                        guideX = Math.abs(nx - 0.5f) < 0.02f
+                        guideY = Math.abs(ny - 0.5f) < 0.02f
+                        if (guideX) nx = 0.5f
+                        if (guideY) ny = 0.5f
+                        sel.edit(loc, nx, ny)
                         lx = e.x; ly = e.y
                         host?.onLayerEdited(); invalidate()
                     } else if (drag == 2) {
                         begin()
-                        val dx = e.x - sel.x * width
-                        val dy = e.y - sel.y * height
-                        val (hw0, hh0) = OverlayArt.halfSize(sel, width, height)
+                        val loc = timeMs - sel.startMs
+                        val cur = sel.eff(loc)
+                        val dx = e.x - cur.x * width
+                        val dy = e.y - cur.y * height
+                        val (hw0, hh0) = OverlayArt.halfSize(sel, width, height, cur.size)
                         val r0 = hypot(hw0, hh0)
                         val r1 = hypot(dx, dy)
-                        if (r0 > 0) sel.size = (sel.size * r1 / r0).coerceIn(0.02f, 1.2f)
+                        if (r0 > 0) sel.edit(loc, ns = (cur.size * r1 / r0).coerceIn(0.02f, 1.2f))
                         val base = Math.toDegrees(atan2(hh0.toDouble(), hw0.toDouble())).toFloat()
-                        sel.rot = Math.toDegrees(atan2(dy.toDouble(), dx.toDouble())).toFloat() - base
+                        sel.edit(loc, nr = Math.toDegrees(atan2(dy.toDouble(), dx.toDouble())).toFloat() - base)
                         host?.onLayerEdited(); invalidate()
                     }
                 }

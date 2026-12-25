@@ -32,7 +32,8 @@ import kotlin.math.sin
 object FilterLib {
     val NAMES = arrayOf(
         "Original", "Blanco y negro", "Noir", "Sepia", "Cálido", "Frío", "Vívido", "Dramático",
-        "Vintage", "Cine", "Desvanecido", "Atardecer", "Menta", "Negativo"
+        "Vintage", "Cine", "Desvanecido", "Atardecer", "Menta", "Negativo",
+        "Cyberpunk", "Polaroid", "Noche americana", "Verano", "Otoño", "Hielo", "Dorado", "Matriz", "Duotono violeta", "Rosa"
     )
 
     private val IDENTITY = floatArrayOf(
@@ -77,6 +78,16 @@ object FilterLib {
         11 -> then(rgb(1.2f, 1f, 0.8f), sat(1.2f))
         12 -> rgb(0.92f, 1.08f, 1f)
         13 -> rgb(-1f, -1f, -1f, 255f)
+        14 -> then(then(rgb(1.1f, 0.9f, 1.25f), sat(1.3f)), contrast(1.1f))
+        15 -> then(rgb(1.06f, 1f, 0.9f, 8f), then(sat(0.85f), contrast(0.9f)))
+        16 -> then(rgb(0.6f, 0.75f, 1.1f, -10f), contrast(1.1f))
+        17 -> then(rgb(1.1f, 1.04f, 0.92f), sat(1.25f))
+        18 -> then(rgb(1.15f, 0.98f, 0.8f), sat(1.1f))
+        19 -> then(rgb(0.85f, 1f, 1.2f), sat(0.8f))
+        20 -> then(rgb(1.2f, 1.05f, 0.7f), contrast(1.05f))
+        21 -> then(sat(0f), rgb(0.2f, 1.1f, 0.3f))
+        22 -> then(sat(0f), rgb(0.75f, 0.45f, 1.1f, 10f))
+        23 -> then(rgb(1.1f, 0.9f, 1.05f), sat(1.2f))
         else -> IDENTITY
     }
 
@@ -187,6 +198,7 @@ object OverlayArt {
     const val ANIM_MS = 450L
     val ANIM_IN = arrayOf("Ninguna", "Aparecer", "Subir", "Rebote", "Deslizar", "Zoom", "Máquina de escribir")
     val ANIM_OUT = arrayOf("Ninguna", "Desvanecer", "Caer", "Encoger")
+    val ANIM_LOOP = arrayOf("Ninguna", "Pulso", "Flotar", "Temblor", "Balanceo", "Parpadeo")
     val FONTS = arrayOf("Normal", "Serif", "Mono", "Cursiva", "Condensada")
 
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
@@ -207,15 +219,15 @@ object OverlayArt {
     private fun lines(l: Layer, visible: String = l.text) = (if (visible.isEmpty()) " " else visible).split("\n")
 
     /** Medio ancho y medio alto de la capa, sin girar, en píxeles del lienzo. */
-    fun halfSize(l: Layer, w: Int, h: Int): Pair<Float, Float> {
+    fun halfSize(l: Layer, w: Int, h: Int, size: Float = l.size): Pair<Float, Float> {
         if (l.kind == Layer.KIND_IMAGE) {
             val b = Imgs.peek(l.uri)
-            val bw = l.size * w
+            val bw = size * w
             val bh = if (b != null) bw * b.height / b.width else bw
             return Pair(bw / 2, bh / 2)
         }
         paint.typeface = typeface(l.font, l.bold)
-        paint.textSize = l.size * w
+        paint.textSize = size * w
         val ls = lines(l)
         val tw = ls.maxOf { paint.measureText(it) }
         val th = paint.textSize * 1.2f * ls.size
@@ -228,7 +240,8 @@ object OverlayArt {
     fun visible(l: Layer, t: Long) = t >= l.startMs && t <= l.endMs
 
     fun animating(p: Project, t: Long): Boolean = p.layers.any {
-        visible(it, t) && ((it.animIn != 0 && t - it.startMs < ANIM_MS) || (it.animOut != 0 && it.endMs - t < ANIM_MS))
+        visible(it, t) && ((it.animIn != 0 && t - it.startMs < ANIM_MS) || (it.animOut != 0 && it.endMs - t < ANIM_MS) ||
+            it.animLoop != 0 || it.kfs.size > 1)
     }
 
     /** Estado de las capas visibles: sirve para saber si hace falta volver a pintar. */
@@ -236,6 +249,8 @@ object OverlayArt {
         var h = 17L
         for (l in p.layers) if (visible(l, t)) h = h * 31 + l.id
         if (p.vignette > 0) h = h * 31 + 7
+        if (p.bars) h = h * 31 + 11
+        if (p.grain > 0) h = h * 31 + 13 + t / 80
         if (animating(p, t)) h = h * 31 + t / 33
         return h
     }
@@ -256,18 +271,66 @@ object OverlayArt {
     /** Dibuja todo lo que se ve en el instante t (ms de la línea de tiempo). */
     fun draw(c: Canvas, p: Project, t: Long, w: Int, h: Int) {
         vignette(c, w, h, p.vignette)
+        if (p.grain > 0) grain(c, w, h, p.grain, t)
         for (l in p.layers) if (visible(l, t)) drawLayer(c, l, t, w, h)
+        if (p.bars) {
+            val bh = (h - w / 2.39f) / 2f
+            if (bh > 1f) {
+                paint.color = Color.BLACK
+                c.drawRect(0f, 0f, w.toFloat(), bh, paint)
+                c.drawRect(0f, h - bh, w.toFloat(), h.toFloat(), paint)
+            }
+        }
+    }
+
+    private var noise: Bitmap? = null
+
+    /** Grano de película: ruido fijo que se desplaza al azar cada pocos fotogramas. */
+    private fun grain(c: Canvas, w: Int, h: Int, amount: Int, t: Long) {
+        val nb = noise ?: Bitmap.createBitmap(128, 128, Bitmap.Config.ARGB_8888).also { b ->
+            val r = java.util.Random(7)
+            for (y in 0 until 128) for (x in 0 until 128) {
+                val v = if (r.nextBoolean()) 255 else 0
+                b.setPixel(x, y, Color.argb(r.nextInt(256), v, v, v))
+            }
+            noise = b
+        }
+        val sh = android.graphics.BitmapShader(nb, Shader.TileMode.REPEAT, Shader.TileMode.REPEAT)
+        val m = android.graphics.Matrix()
+        val k = t / 80
+        val s = max(1f, w / 640f)
+        m.setScale(s, s)
+        m.postTranslate(((k * 37) % 128).toFloat(), ((k * 91) % 128).toFloat())
+        sh.setLocalMatrix(m)
+        paint.shader = sh
+        paint.alpha = (amount * 1.5f).toInt().coerceIn(0, 150)
+        c.drawRect(0f, 0f, w.toFloat(), h.toFloat(), paint)
+        paint.shader = null
+        paint.alpha = 255
     }
 
     private fun drawLayer(c: Canvas, l: Layer, t: Long, w: Int, h: Int) {
         val span = max(1L, min(ANIM_MS, (l.endMs - l.startMs) / 2))
         val pin = if (l.animIn != 0) ease(((t - l.startMs).toFloat() / span).coerceIn(0f, 1f)) else 1f
         val pout = if (l.animOut != 0) ease(((l.endMs - t).toFloat() / span).coerceIn(0f, 1f)) else 1f
-        var alpha = l.opacity
+        val e = l.eff(t - l.startMs)
+        var alpha = e.opacity
         var dx = 0f
         var dy = 0f
         var sc = 1f
         var chars = -1
+        var spin = 0f
+        run {
+            val local = (t - l.startMs).toFloat()
+            val ph = local / 1000f * 2f * Math.PI.toFloat()
+            when (l.animLoop) {
+                1 -> sc *= 1f + 0.06f * Math.sin(ph * 1.5).toFloat()
+                2 -> dy += Math.sin(ph.toDouble()).toFloat() * h * 0.012f
+                3 -> { dx += Math.sin(local * 0.09).toFloat() * w * 0.004f; dy += Math.cos(local * 0.11).toFloat() * h * 0.003f }
+                4 -> spin = Math.sin(ph * 0.8).toFloat() * 5f
+                5 -> alpha *= 0.65f + 0.35f * (0.5f + 0.5f * Math.sin(ph * 2.5).toFloat())
+            }
+        }
         when (l.animIn) {
             1 -> alpha *= pin
             2 -> { dy += (1 - pin) * h * 0.08f; alpha *= pin }
@@ -286,10 +349,10 @@ object OverlayArt {
         }
         if (alpha <= 0.01f) return
         val a = (alpha * 255).toInt().coerceIn(0, 255)
-        val (hw, hh) = halfSize(l, w, h)
+        val (hw, hh) = halfSize(l, w, h, e.size)
         c.save()
-        c.translate(l.x * w + dx, l.y * h + dy)
-        c.rotate(l.rot)
+        c.translate(e.x * w + dx, e.y * h + dy)
+        c.rotate(e.rot + spin)
         c.scale(sc, sc)
         if (l.kind == Layer.KIND_IMAGE) {
             val b = Imgs.peek(l.uri)
@@ -301,7 +364,7 @@ object OverlayArt {
             }
         } else {
             paint.typeface = typeface(l.font, l.bold)
-            paint.textSize = l.size * w
+            paint.textSize = e.size * w
             if (l.bg != 0) {
                 paint.color = l.bg
                 paint.alpha = (Color.alpha(l.bg) * alpha).toInt().coerceIn(0, 255)

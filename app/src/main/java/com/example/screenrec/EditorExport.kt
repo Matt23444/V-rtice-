@@ -86,6 +86,7 @@ object EditorExport {
                 audioFx += SonicAudioProcessor().apply { setSpeed(c.speed) }
                 if (!s.audioOnly) videoFx += SpeedChangeEffect(c.speed)
             }
+            if (c.clean > 0 || c.level) audioFx += VoiceCleanProcessor(c.clean, c.level)
             audioFx += GainProcessor(c.volume, FadeMath.inMs(p, i), FadeMath.outMs(p, i), len)
             if (!s.audioOnly) {
                 if (c.rot != 0 || c.srcFlipX() || c.srcFlipY()) {
@@ -132,8 +133,11 @@ object EditorExport {
             val mi = MediaItem.Builder().setUri(Uri.parse(t.uri)).setClippingConfiguration(
                 MediaItem.ClippingConfiguration.Builder().setStartPositionMs(t.inMs).setEndPositionMs(max(end, t.inMs + Clip.MIN_MS)).build()
             ).build()
+            val tfx = ArrayList<AudioProcessor>()
+            if (t.clean > 0 || t.level) tfx += VoiceCleanProcessor(t.clean, t.level)
+            tfx += GainProcessor(t.volume, t.fadeInMs, t.fadeOutMs, clipped)
             seq += EditedMediaItem.Builder(mi).setRemoveVideo(true)
-                .setEffects(Effects(listOf<AudioProcessor>(GainProcessor(t.volume, t.fadeInMs, t.fadeOutMs, clipped)), listOf<Effect>()))
+                .setEffects(Effects(tfx, listOf<Effect>()))
                 .build()
             sequences += EditedMediaItemSequence(seq)
         }
