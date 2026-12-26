@@ -41,3 +41,10 @@ Notas: Media3 1.3.1 no tiene `EditedMediaItemSequence.Builder`/`addGap` (por eso
 
 ## Enviar a Discord (2026-12-23, solo Android)
 `Discord.kt`: webhook guardado en `cfg` (`dc_hook`, nunca se muestra ni se registra), límite elegible (10 MB–1 GB), `post()` multipart con `allowed_mentions` vacío, `DiscordFlow` (confirmación manual → reducir con Transformer si pesa más que el límite → subir). Entrada: galería → menú del archivo → «Enviar a Discord». Ajustes → Discord: enlace, límite y mensaje de prueba. Sin probar con un servidor real. Pendiente: pasar videos a la PC y todo lo de Windows (el usuario solo tiene Android por ahora).
+
+## Funciones inspiradas en Concat (Android, 2026-12-25)
+Referencia: github.com/jub0t/Concat (AGPL-3.0). **No se copió código**: solo ideas; todo reescrito.
+- Subtítulos automáticos (`Captions.kt`): Vosk offline, modelos pequeños (es/en/pt/fr/de) descargados una vez; sin verificación de checksum. Precisión menor que Whisper.
+- Limpieza de voz (`VoiceClean.kt`): reducción de ruido espectral + parejar volumen. Solo al exportar. No separa voz y música.
+- Fotogramas clave (posición/tamaño/giro/opacidad), animaciones en bucle, grano, barras de cine, 10 filtros nuevos.
+- Sin probar en dispositivo real. Pendiente: curvas de velocidad, congelar fotograma, quitar fondo.
