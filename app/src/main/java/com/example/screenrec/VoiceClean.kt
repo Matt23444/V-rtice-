@@ -57,7 +57,7 @@ private class Denoiser(private val alpha: Float, private val floor: Float) {
             }
             len = len shl 1
         }
-        if (inverse) for (i in 0 until N) { re[i] /= N; im[i] /= N }
+        if (inverse) { val inv = 1f / N; for (i in 0 until N) { re[i] = re[i] * inv; im[i] = im[i] * inv } }
     }
 
     /** Consume HOP muestras de `src` desde `so` y escribe HOP muestras (retrasadas un salto) en `dst` desde `d`. */
